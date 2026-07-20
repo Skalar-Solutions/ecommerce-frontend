@@ -1,7 +1,8 @@
-import { useState, type ChangeEvent } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useEffect, useState, type ChangeEvent } from "react";
+import { useParams } from "react-router-dom";
 
 import { getProductById } from "../../data/products";
+import { useCart } from "../../context/useCart";
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat("id-ID", {
@@ -13,11 +14,18 @@ function formatPrice(price: number) {
 
 function ProductDetail() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const product = id ? getProductById(id) : undefined;
+  const { addItem } = useCart();
 
   const [selectedQty, setSelectedQty] = useState(1);
   const [qtyInput, setQtyInput] = useState("1");
+  const [showAddedToast, setShowAddedToast] = useState(false);
+
+  useEffect(() => {
+    if (!showAddedToast) return;
+    const timer = setTimeout(() => setShowAddedToast(false), 2000);
+    return () => clearTimeout(timer);
+  }, [showAddedToast]);
 
   if (!product) {
     return <h1>Produk tidak ditemukan</h1>;
@@ -35,7 +43,6 @@ function ProductDetail() {
   const increaseQty = () => commitQty(selectedQty + 1);
 
   const handleQtyInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    // biarin user ngetik bebas dulu (termasuk kosong), validasi ditunda ke onBlur
     setQtyInput(e.target.value);
   };
 
@@ -44,10 +51,15 @@ function ProductDetail() {
     commitQty(Number.isNaN(parsed) ? 1 : Math.trunc(parsed));
   };
 
-  const handleBuyNow = () => {
-    navigate("/checkout", {
-      state: { product_id: product.product_id, selected_qty: selectedQty },
+  const handleAddToCart = () => {
+    addItem({
+      product_id: product.product_id,
+      name: product.name,
+      thumbnail_url: product.thumbnail_url,
+      price: product.price,
+      qty: selectedQty,
     });
+    setShowAddedToast(true);
   };
 
   return (
@@ -118,7 +130,7 @@ function ProductDetail() {
         </div>
 
         <button
-          onClick={handleBuyNow}
+          onClick={handleAddToCart}
           disabled={isOutOfStock}
           style={{
             padding: "12px 24px",
@@ -126,8 +138,14 @@ function ProductDetail() {
             cursor: isOutOfStock ? "not-allowed" : "pointer",
           }}
         >
-          {isOutOfStock ? "Stok Habis" : "Beli Sekarang"}
+          {isOutOfStock ? "Stok Habis" : "Tambah ke Keranjang"}
         </button>
+
+        {showAddedToast && (
+          <p style={{ marginTop: "8px", color: "#1a7d3a", fontWeight: 600 }}>
+            ✓ Ditambahkan ke keranjang
+          </p>
+        )}
       </div>
     </div>
   );
