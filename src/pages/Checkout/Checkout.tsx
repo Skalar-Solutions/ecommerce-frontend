@@ -1,8 +1,9 @@
-import { useState, type ChangeEvent, type FormEvent } from "react";
-import { Navigate } from "react-router-dom";
+import { useState, type ChangeEvent, type CSSProperties, type FormEvent } from "react";
+import { Link, Navigate } from "react-router-dom";
 
 import { useCart } from "../../context/useCart";
 import { useAuth } from "../../context/useAuth";
+import { colors, fontFamily, radius, spacing } from "../../styles/theme";
 
 interface ShippingForm {
   full_name: string;
@@ -27,6 +28,30 @@ function formatPrice(price: number) {
     maximumFractionDigits: 0,
   }).format(price);
 }
+
+const cardStyle: CSSProperties = {
+  backgroundColor: colors.card,
+  border: `1px solid ${colors.border}`,
+  borderRadius: radius.md,
+  padding: spacing.lg,
+};
+
+const labelStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: spacing.xs,
+  fontWeight: 600,
+  color: colors.textPrimary,
+  fontSize: "14px",
+};
+
+const inputStyle: CSSProperties = {
+  padding: "10px 12px",
+  borderRadius: radius.sm,
+  border: `1px solid ${colors.border}`,
+  fontFamily: fontFamily.body,
+  fontSize: "14px",
+};
 
 function Checkout() {
   const { items, totalPrice } = useCart();
@@ -53,117 +78,139 @@ function Checkout() {
     });
   };
 
-  const labelStyle: React.CSSProperties = {
-    display: "flex",
-    flexDirection: "column",
-    gap: "4px",
-  };
-  const inputStyle: React.CSSProperties = { width: "100%", padding: "8px" };
-
   return (
-    <form onSubmit={handlePayNow} style={{ maxWidth: "480px" }}>
-      <h1>Checkout</h1>
+    <div style={{ maxWidth: "1100px", margin: "0 auto" }}>
+      <Link to="/cart" style={{ color: colors.textSecondary, textDecoration: "none", fontSize: "14px" }}>
+        ← Back to Cart
+      </Link>
 
-      <section style={{ marginBottom: "24px" }}>
-        <h2>Ringkasan Pesanan</h2>
-        {items.map((item) => (
-          <div
-            key={item.product_id}
-            style={{ display: "flex", gap: "16px", alignItems: "center", marginBottom: "8px" }}
-          >
-            <img
-              src={item.thumbnail_url}
-              alt={item.name}
-              style={{ width: "56px", height: "56px", borderRadius: "8px", objectFit: "cover" }}
-            />
-            <div>
-              <p style={{ margin: 0, fontWeight: 600 }}>{item.name}</p>
-              <p style={{ margin: "4px 0 0", color: "#555" }}>
-                {item.qty} x {formatPrice(item.price)}
-              </p>
-            </div>
-            <div style={{ marginLeft: "auto", fontWeight: 600 }}>
-              {formatPrice(item.price * item.qty)}
-            </div>
+      <h1 style={{ fontFamily: fontFamily.heading, color: colors.textPrimary, marginTop: spacing.sm }}>
+        Checkout
+      </h1>
+
+      <form onSubmit={handlePayNow} style={{ display: "flex", gap: spacing.lg, flexWrap: "wrap", alignItems: "flex-start" }}>
+        <div style={{ ...cardStyle, flex: "1 1 480px" }}>
+          <h2 style={{ fontFamily: fontFamily.heading, marginTop: 0, color: colors.textPrimary }}>
+            Shipping Information
+          </h2>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: spacing.md }}>
+            <label style={labelStyle}>
+              Email
+              <input
+                type="email"
+                value={email ?? ""}
+                readOnly
+                style={{ ...inputStyle, backgroundColor: colors.background }}
+              />
+            </label>
+            <label style={labelStyle}>
+              Full Name *
+              <input
+                type="text"
+                value={form.full_name}
+                onChange={handleFieldChange("full_name")}
+                style={inputStyle}
+              />
+            </label>
+            <label style={labelStyle}>
+              Phone Number *
+              <input
+                type="tel"
+                value={form.phone_number}
+                onChange={handleFieldChange("phone_number")}
+                placeholder="+62 812 xxxx xxxx"
+                style={inputStyle}
+              />
+            </label>
+            <label style={labelStyle}>
+              Postal Code *
+              <input
+                type="text"
+                value={form.postal_code}
+                onChange={handleFieldChange("postal_code")}
+                placeholder="12345"
+                style={inputStyle}
+              />
+            </label>
+            <label style={{ ...labelStyle, gridColumn: "1 / -1" }}>
+              Full Address *
+              <input
+                type="text"
+                value={form.shipping_address}
+                onChange={handleFieldChange("shipping_address")}
+                placeholder="Street, building, unit number"
+                style={inputStyle}
+              />
+            </label>
+            <label style={labelStyle}>
+              City *
+              <input
+                type="text"
+                value={form.city}
+                onChange={handleFieldChange("city")}
+                placeholder="Jakarta"
+                style={inputStyle}
+              />
+            </label>
           </div>
-        ))}
-        <div style={{ textAlign: "right", fontWeight: 700, marginTop: "8px" }}>
-          Grand Total: {formatPrice(totalPrice)}
         </div>
-      </section>
 
-      <section style={{ marginBottom: "24px" }}>
-        <h2>Data Pengiriman</h2>
-        <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          <label style={labelStyle}>
-            Email
-            <input
-              type="email"
-              value={email ?? ""}
-              readOnly
-              style={{ ...inputStyle, backgroundColor: "#f5f5f5" }}
-            />
-          </label>
-          <label style={labelStyle}>
-            Nama Lengkap
-            <input
-              type="text"
-              value={form.full_name}
-              onChange={handleFieldChange("full_name")}
-              style={inputStyle}
-            />
-          </label>
-          <label style={labelStyle}>
-            No. HP
-            <input
-              type="tel"
-              value={form.phone_number}
-              onChange={handleFieldChange("phone_number")}
-              style={inputStyle}
-            />
-          </label>
-          <label style={labelStyle}>
-            Alamat Lengkap
-            <input
-              type="text"
-              value={form.shipping_address}
-              onChange={handleFieldChange("shipping_address")}
-              style={inputStyle}
-            />
-          </label>
-          <label style={labelStyle}>
-            Kota
-            <input
-              type="text"
-              value={form.city}
-              onChange={handleFieldChange("city")}
-              style={inputStyle}
-            />
-          </label>
-          <label style={labelStyle}>
-            Kode Pos
-            <input
-              type="text"
-              value={form.postal_code}
-              onChange={handleFieldChange("postal_code")}
-              style={inputStyle}
-            />
-          </label>
+        <div style={{ ...cardStyle, flex: "1 1 300px", position: "sticky", top: spacing.lg }}>
+          <h2 style={{ fontFamily: fontFamily.heading, marginTop: 0, color: colors.textPrimary }}>
+            Order Summary
+          </h2>
+
+          {items.map((item) => (
+            <div key={item.product_id} style={{ display: "flex", gap: spacing.sm, alignItems: "center", marginBottom: spacing.sm }}>
+              <img
+                src={item.thumbnail_url}
+                alt={item.name}
+                style={{ width: "48px", height: "48px", borderRadius: radius.sm, objectFit: "cover" }}
+              />
+              <div style={{ flex: 1 }}>
+                <p style={{ margin: 0, fontWeight: 600, fontSize: "14px", color: colors.textPrimary }}>
+                  {item.name}
+                </p>
+                <p style={{ margin: 0, fontSize: "13px", color: colors.textSecondary }}>Qty: {item.qty}</p>
+              </div>
+              <p style={{ margin: 0, fontWeight: 600, fontSize: "14px" }}>{formatPrice(item.price * item.qty)}</p>
+            </div>
+          ))}
+
+          <hr style={{ border: "none", borderTop: `1px solid ${colors.border}`, margin: `${spacing.md} 0` }} />
+
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: spacing.sm }}>
+            <span style={{ color: colors.textSecondary }}>Shipping</span>
+            <span style={{ color: colors.success, fontWeight: 600 }}>Free</span>
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, fontSize: "18px", marginBottom: spacing.md }}>
+            <span>Total</span>
+            <span style={{ color: colors.primary }}>{formatPrice(totalPrice)}</span>
+          </div>
+
+          <button
+            type="submit"
+            disabled={!isFormValid}
+            style={{
+              width: "100%",
+              padding: "14px",
+              fontSize: "16px",
+              fontWeight: 600,
+              color: "#fff",
+              backgroundColor: isFormValid ? colors.primary : colors.textSecondary,
+              border: "none",
+              borderRadius: radius.sm,
+              cursor: isFormValid ? "pointer" : "not-allowed",
+            }}
+          >
+            Pay Now — {formatPrice(totalPrice)}
+          </button>
+          <p style={{ textAlign: "center", color: colors.textSecondary, fontSize: "12px", marginTop: spacing.sm }}>
+            Secured by Xendit • SSL Encrypted
+          </p>
         </div>
-      </section>
-
-      <button
-        type="submit"
-        disabled={!isFormValid}
-        style={{
-          padding: "12px 24px",
-          fontSize: "16px",
-          cursor: isFormValid ? "pointer" : "not-allowed",
-        }}
-      >
-        Bayar Sekarang
-      </button>
-    </form>
+      </form>
+    </div>
   );
 }
 

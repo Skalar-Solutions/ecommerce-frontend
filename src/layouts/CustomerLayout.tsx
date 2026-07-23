@@ -1,28 +1,54 @@
+import type { CSSProperties } from "react";
 import { Link, Outlet } from "react-router-dom";
 
 import { useCart } from "../context/useCart";
+import { colors, fontFamily, radius, spacing } from "../styles/theme";
+
+const navLinkStyle: CSSProperties = {
+  color: "#334155",
+  textDecoration: "none",
+  fontWeight: 500,
+};
 
 function CustomerLayout() {
   const { totalCount } = useCart();
 
   return (
-    <>
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <header
         style={{
-          padding: "16px 24px",
-          backgroundColor: "#f5f5f5",
+          padding: `${spacing.md} ${spacing.xl}`,
+          backgroundColor: colors.card,
+          borderBottom: `1px solid ${colors.border}`,
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
         }}
       >
-        <h2>SatuKlik</h2>
+        <Link
+          to="/"
+          style={{
+            fontFamily: fontFamily.heading,
+            fontWeight: 700,
+            fontSize: "20px",
+            color: colors.primary,
+            textDecoration: "none",
+          }}
+        >
+          SatuKlik
+        </Link>
 
-        <nav style={{ display: "flex", gap: "16px", alignItems: "center" }}>
-          <Link to="/">Home</Link>
-          <Link to="/login">Login</Link>
-          <Link to="/checkout">Checkout</Link>
-          <Link to="/cart" style={{ position: "relative" }}>
+        <nav style={{ display: "flex", gap: spacing.lg, alignItems: "center" }}>
+          <Link to="/" style={navLinkStyle}>
+            Home
+          </Link>
+          <Link to="/login" style={navLinkStyle}>
+            Login
+          </Link>
+          <Link to="/checkout" style={navLinkStyle}>
+            Checkout
+          </Link>
+          <Link to="/cart" style={{ ...navLinkStyle, position: "relative" }}>
             Cart
             {totalCount > 0 && (
               <span
@@ -30,9 +56,9 @@ function CustomerLayout() {
                   position: "absolute",
                   top: "-8px",
                   right: "-14px",
-                  backgroundColor: "#b3261e",
+                  backgroundColor: colors.danger,
                   color: "#fff",
-                  borderRadius: "999px",
+                  borderRadius: radius.pill,
                   fontSize: "11px",
                   fontWeight: 700,
                   padding: "1px 6px",
@@ -47,20 +73,23 @@ function CustomerLayout() {
         </nav>
       </header>
 
-      <main style={{ padding: "24px" }}>
+      <main style={{ flex: 1, padding: spacing.xl, backgroundColor: colors.background }}>
         <Outlet />
       </main>
 
       <footer
         style={{
-          padding: "16px 24px",
-          backgroundColor: "#f5f5f5",
+          padding: `${spacing.md} ${spacing.xl}`,
+          backgroundColor: colors.card,
+          borderTop: `1px solid ${colors.border}`,
           textAlign: "center",
+          color: colors.textSecondary,
+          fontSize: "14px",
         }}
       >
         © 2026 SatuKlik
       </footer>
-    </>
+    </div>
   );
 }
 

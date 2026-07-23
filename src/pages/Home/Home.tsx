@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { filterAndSortProducts, type SortOption } from "../../data/products";
+import { colors, fontFamily, radius, spacing } from "../../styles/theme";
 
 const PAGE_SIZE = 8;
 const DEBOUNCE_MS = 400;
@@ -20,6 +21,15 @@ function formatPrice(price: number) {
     maximumFractionDigits: 0,
   }).format(price);
 }
+
+const controlStyle: CSSProperties = {
+  padding: "10px 16px",
+  borderRadius: radius.pill,
+  border: `1px solid ${colors.border}`,
+  fontSize: "14px",
+  fontFamily: fontFamily.body,
+  outline: "none",
+};
 
 function Home() {
   const navigate = useNavigate();
@@ -48,21 +58,34 @@ function Home() {
   const hasMore = visibleCount < products.length;
 
   return (
-    <div>
-      <h1>Produk Kami</h1>
+    <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
+      <h1
+        style={{
+          fontFamily: fontFamily.heading,
+          fontSize: "32px",
+          fontWeight: 700,
+          color: colors.textPrimary,
+          margin: 0,
+        }}
+      >
+        Our Products
+      </h1>
+      <p style={{ color: colors.textSecondary, marginTop: spacing.sm }}>
+        Carefully curated, beautifully made.
+      </p>
 
-      <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginBottom: "16px" }}>
+      <div style={{ display: "flex", gap: spacing.md, flexWrap: "wrap", margin: `${spacing.lg} 0` }}>
         <input
           type="text"
           placeholder="Cari produk..."
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
-          style={{ padding: "8px 12px", minWidth: "220px" }}
+          style={{ ...controlStyle, flex: 1, minWidth: "240px" }}
         />
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as SortOption)}
-          style={{ padding: "8px 12px" }}
+          style={{ ...controlStyle, cursor: "pointer" }}
         >
           {SORT_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
@@ -73,13 +96,13 @@ function Home() {
       </div>
 
       {products.length === 0 ? (
-        <p>Produk tidak ditemukan.</p>
+        <p style={{ color: colors.textSecondary }}>Produk tidak ditemukan.</p>
       ) : (
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
-            gap: "16px",
+            gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
+            gap: spacing.lg,
           }}
         >
           {visibleProducts.map((product) => (
@@ -88,9 +111,11 @@ function Home() {
               onClick={() => navigate(`/product/${product.product_id}`)}
               style={{
                 cursor: "pointer",
-                border: "1px solid #e0e0e0",
-                borderRadius: "8px",
+                backgroundColor: colors.card,
+                border: `1px solid ${colors.border}`,
+                borderRadius: radius.md,
                 overflow: "hidden",
+                boxShadow: "0 1px 3px rgba(0, 0, 0, 0.06)",
               }}
             >
               <img
@@ -98,9 +123,18 @@ function Home() {
                 alt={product.name}
                 style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover" }}
               />
-              <div style={{ padding: "12px" }}>
-                <p style={{ margin: 0, fontWeight: 600 }}>{product.name}</p>
-                <p style={{ margin: "4px 0 0", color: "#555" }}>
+              <div style={{ padding: spacing.md }}>
+                <p style={{ margin: 0, fontWeight: 600, color: colors.textPrimary }}>
+                  {product.name}
+                </p>
+                <p
+                  style={{
+                    margin: `${spacing.sm} 0 0`,
+                    fontWeight: 700,
+                    color: colors.primary,
+                    fontSize: "18px",
+                  }}
+                >
                   {formatPrice(product.price)}
                 </p>
               </div>
@@ -110,8 +144,19 @@ function Home() {
       )}
 
       {hasMore && (
-        <div style={{ textAlign: "center", marginTop: "24px" }}>
-          <button onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}>
+        <div style={{ textAlign: "center", marginTop: spacing.xl }}>
+          <button
+            onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+            style={{
+              padding: "10px 24px",
+              borderRadius: radius.sm,
+              border: `1px solid ${colors.primary}`,
+              backgroundColor: colors.card,
+              color: colors.primary,
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
             Muat Lebih Banyak
           </button>
         </div>
