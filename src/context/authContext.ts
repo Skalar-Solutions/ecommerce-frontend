@@ -1,9 +1,12 @@
 import { createContext } from "react";
 
+export type UserRole = "customer" | "owner";
+
 export interface AuthContextValue {
   isLoggedIn: boolean;
   email: string | null;
-  login: () => void;
+  role: UserRole | null;
+  login: (role?: UserRole) => void;
   logout: () => void;
 }
 

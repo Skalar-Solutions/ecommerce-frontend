@@ -15,8 +15,13 @@ function Login() {
   const redirectTo = state?.redirectTo ?? "/checkout";
 
   const handleGoogleLogin = () => {
-    login();
+    login("customer");
     navigate(redirectTo, { replace: true });
+  };
+
+  const handleOwnerLogin = () => {
+    login("owner");
+    navigate("/admin/products", { replace: true });
   };
 
   return (
@@ -29,6 +34,19 @@ function Login() {
       >
         Login with Google
       </button>
+
+      <div style={{ marginTop: "24px", paddingTop: "16px", borderTop: "1px dashed #ccc" }}>
+        <p style={{ color: "#888", fontSize: "13px" }}>
+          Testing only — belum ada login owner beneran (nunggu BE Auth Foundation seed akun
+          owner):
+        </p>
+        <button
+          onClick={handleOwnerLogin}
+          style={{ padding: "8px 16px", fontSize: "14px", cursor: "pointer" }}
+        >
+          Login as Owner (dev only)
+        </button>
+      </div>
     </div>
   );
 }
