@@ -11,6 +11,7 @@ import AdminLayout from "../layouts/AdminLayout";
 import AdminProducts from "../pages/Admin/Products/AdminProducts";
 import AdminOrders from "../pages/Admin/Orders/AdminOrders";
 import RequireOwner from "../components/RequireOwner";
+import AdminOrderDetail from "../pages/Admin/Orders/AdminOrderDetail";
 
 const router = createBrowserRouter([
   {
@@ -34,6 +35,7 @@ const router = createBrowserRouter([
     children: [
       { path: "products", element: <AdminProducts /> },
       { path: "orders", element: <AdminOrders /> },
+      { path: "orders/:order_id", element: <AdminOrderDetail /> },
     ],
   },
 ]);

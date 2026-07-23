@@ -8,10 +8,11 @@ export const colors = {
   textSecondary: "#64748B",
   success: "#15803D",
   successBg: "#DCFCE7",
+  info: "#1D4ED8",
+  infoBg: "#DBEAFE",
   danger: "#B91C1C",
   dangerBg: "#FEE2E2",
 };
-
 export const radius = {
   sm: "8px",
   md: "12px",

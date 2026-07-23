@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type CSSProperties, type FormEvent } from "
 
 import { products as initialProducts } from "../../../data/products";
 import type { Product } from "../../../types/product";
+import { colors, fontFamily, radius, spacing } from "../../../styles/theme";
 
 const PLACEHOLDER_IMAGE_URL = "https://placehold.co/400x400/e5e7eb/64748b?text=No+Image";
 const IMAGE_URL_PATTERN = /^https:\/\/.+\.(jpg|jpeg|png|webp)$/i;
@@ -38,8 +39,41 @@ function validateImageUrl(url: string): string | null {
   return null;
 }
 
-const thStyle: CSSProperties = { textAlign: "left", borderBottom: "1px solid #ccc", padding: "8px" };
-const tdStyle: CSSProperties = { borderBottom: "1px solid #eee", padding: "8px" };
+const cardStyle: CSSProperties = {
+  backgroundColor: colors.card,
+  border: `1px solid ${colors.border}`,
+  borderRadius: radius.md,
+};
+
+const thStyle: CSSProperties = {
+  textAlign: "left",
+  padding: spacing.md,
+  fontSize: "13px",
+  color: colors.textSecondary,
+  borderBottom: `1px solid ${colors.border}`,
+};
+
+const tdStyle: CSSProperties = {
+  padding: spacing.md,
+  borderBottom: `1px solid ${colors.border}`,
+};
+
+const labelStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: spacing.xs,
+  fontWeight: 600,
+  color: colors.textPrimary,
+  fontSize: "14px",
+};
+
+const inputStyle: CSSProperties = {
+  padding: "10px 12px",
+  borderRadius: radius.sm,
+  border: `1px solid ${colors.border}`,
+  fontFamily: fontFamily.body,
+  fontSize: "14px",
+};
 
 function AdminProducts() {
   const [products, setProducts] = useState<Product[]>(initialProducts);
@@ -133,84 +167,217 @@ function AdminProducts() {
 
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-        <h1>Product Management</h1>
-        <button onClick={openAddForm}>Tambah Produk</button>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: spacing.lg,
+        }}
+      >
+        <h1 style={{ fontFamily: fontFamily.heading, color: colors.textPrimary, margin: 0 }}>
+          Product Management
+        </h1>
+        <button
+          onClick={openAddForm}
+          style={{
+            padding: "10px 20px",
+            backgroundColor: colors.primary,
+            color: "#fff",
+            border: "none",
+            borderRadius: radius.sm,
+            fontWeight: 600,
+            cursor: "pointer",
+          }}
+        >
+          + Add Product
+        </button>
       </div>
 
-      <table style={{ width: "100%", borderCollapse: "collapse" }}>
-        <thead>
-          <tr>
-            <th style={thStyle}>Nama</th>
-            <th style={thStyle}>Harga</th>
-            <th style={thStyle}>Stok</th>
-            <th style={thStyle}>Aksi</th>
-          </tr>
-        </thead>
-        <tbody>
-          {products.map((product) => (
-            <tr key={product.product_id}>
-              <td style={tdStyle}>{product.name}</td>
-              <td style={tdStyle}>{formatPrice(product.price)}</td>
-              <td style={tdStyle}>{product.stock_qty}</td>
-              <td style={tdStyle}>
-                <button onClick={() => openEditForm(product)}>Edit</button>{" "}
-                <button onClick={() => setDeleteTarget(product)}>Hapus</button>
-              </td>
+      <div style={cardStyle}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th style={thStyle}>PRODUCT</th>
+              <th style={thStyle}>PRICE</th>
+              <th style={thStyle}>STOCK</th>
+              <th style={thStyle}>ACTIONS</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {products.map((product) => {
+              const isOutOfStock = product.stock_qty === 0;
+              return (
+                <tr key={product.product_id}>
+                  <td style={tdStyle}>
+                    <div style={{ display: "flex", alignItems: "center", gap: spacing.sm }}>
+                      <img
+                        src={product.thumbnail_url}
+                        alt={product.name}
+                        style={{ width: "40px", height: "40px", borderRadius: radius.sm, objectFit: "cover" }}
+                      />
+                      <span style={{ fontWeight: 600, color: colors.textPrimary }}>{product.name}</span>
+                    </div>
+                  </td>
+                  <td style={{ ...tdStyle, fontWeight: 700, color: colors.primary }}>
+                    {formatPrice(product.price)}
+                  </td>
+                  <td style={tdStyle}>
+                    <span
+                      style={{
+                        padding: "2px 10px",
+                        borderRadius: radius.pill,
+                        fontSize: "13px",
+                        fontWeight: 600,
+                        backgroundColor: isOutOfStock ? colors.dangerBg : colors.successBg,
+                        color: isOutOfStock ? colors.danger : colors.success,
+                      }}
+                    >
+                      {isOutOfStock ? "Out of Stock" : "In Stock"}
+                    </span>
+                  </td>
+                  <td style={tdStyle}>
+                    <button
+                      onClick={() => openEditForm(product)}
+                      style={{
+                        border: "none",
+                        background: "none",
+                        color: colors.primary,
+                        cursor: "pointer",
+                        fontWeight: 600,
+                        marginRight: spacing.md,
+                      }}
+                    >
+                      ✎ Edit
+                    </button>
+                    <button
+                      onClick={() => setDeleteTarget(product)}
+                      style={{
+                        border: "none",
+                        background: "none",
+                        color: colors.danger,
+                        cursor: "pointer",
+                        fontWeight: 600,
+                      }}
+                    >
+                      🗑 Hapus
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
       {isFormOpen && (
-        <form
-          onSubmit={handleSubmit}
-          style={{ marginTop: "24px", border: "1px solid #ccc", padding: "16px", maxWidth: "400px" }}
-        >
-          <h2>{editingId ? "Edit Produk" : "Tambah Produk"}</h2>
+        <div style={{ ...cardStyle, padding: spacing.lg, marginTop: spacing.lg, maxWidth: "480px" }}>
+          <h2 style={{ fontFamily: fontFamily.heading, marginTop: 0, color: colors.textPrimary }}>
+            {editingId ? "Edit Product" : "Add Product"}
+          </h2>
 
-          <div style={{ marginBottom: "12px" }}>
-            <label>Nama</label>
-            <br />
-            <input type="text" value={form.name} onChange={handleFieldChange("name")} required />
-          </div>
+          <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: spacing.md }}>
+            <label style={labelStyle}>
+              Product Name *
+              <input
+                type="text"
+                value={form.name}
+                onChange={handleFieldChange("name")}
+                placeholder="e.g. Premium Wireless Headphones"
+                required
+                style={inputStyle}
+              />
+            </label>
 
-          <div style={{ marginBottom: "12px" }}>
-            <label>Harga</label>
-            <br />
-            <input type="number" min={0} value={form.price} onChange={handleFieldChange("price")} required />
-          </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: spacing.md }}>
+              <label style={labelStyle}>
+                Price (IDR) *
+                <input
+                  type="number"
+                  min={0}
+                  value={form.price}
+                  onChange={handleFieldChange("price")}
+                  required
+                  style={inputStyle}
+                />
+              </label>
+              <label style={labelStyle}>
+                Stock *
+                <input
+                  type="number"
+                  min={0}
+                  value={form.stock_qty}
+                  onChange={handleFieldChange("stock_qty")}
+                  required
+                  style={inputStyle}
+                />
+              </label>
+            </div>
 
-          <div style={{ marginBottom: "12px" }}>
-            <label>Deskripsi</label>
-            <br />
-            <textarea value={form.description} onChange={handleFieldChange("description")} required />
-          </div>
+            <label style={labelStyle}>
+              Description *
+              <textarea
+                value={form.description}
+                onChange={handleFieldChange("description")}
+                placeholder="Product description..."
+                required
+                style={{ ...inputStyle, minHeight: "80px", fontFamily: fontFamily.body }}
+              />
+            </label>
 
-          <div style={{ marginBottom: "12px" }}>
-            <label>Stok</label>
-            <br />
-            <input type="number" min={0} value={form.stock_qty} onChange={handleFieldChange("stock_qty")} required />
-          </div>
+            <label style={labelStyle}>
+              Image URL
+              <input
+                type="text"
+                value={form.image_url}
+                onChange={handleFieldChange("image_url")}
+                onBlur={handleImageUrlBlur}
+                placeholder="https://..."
+                style={{
+                  ...inputStyle,
+                  border: imageUrlError ? `1px solid ${colors.danger}` : inputStyle.border,
+                }}
+              />
+              {imageUrlError && (
+                <span style={{ color: colors.danger, fontSize: "13px", fontWeight: 400 }}>
+                  {imageUrlError}
+                </span>
+              )}
+            </label>
 
-          <div style={{ marginBottom: "12px" }}>
-            <label>URL Gambar (opsional)</label>
-            <br />
-            <input
-              type="text"
-              value={form.image_url}
-              onChange={handleFieldChange("image_url")}
-              onBlur={handleImageUrlBlur}
-              placeholder="https://contoh.com/gambar.jpg"
-            />
-            {imageUrlError && <p style={{ color: "red", fontSize: "13px" }}>{imageUrlError}</p>}
-          </div>
-
-          <button type="submit">Simpan</button>{" "}
-          <button type="button" onClick={closeForm}>
-            Batal
-          </button>
-        </form>
+            <div style={{ display: "flex", gap: spacing.sm, marginTop: spacing.sm }}>
+              <button
+                type="submit"
+                style={{
+                  padding: "10px 24px",
+                  backgroundColor: colors.primary,
+                  color: "#fff",
+                  border: "none",
+                  borderRadius: radius.sm,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Save Product
+              </button>
+              <button
+                type="button"
+                onClick={closeForm}
+                style={{
+                  padding: "10px 24px",
+                  backgroundColor: colors.card,
+                  color: colors.textPrimary,
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: radius.sm,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {deleteTarget && (
@@ -221,16 +388,63 @@ function AdminProducts() {
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: "rgba(0,0,0,0.4)",
+            backgroundColor: "rgba(15, 23, 42, 0.5)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <div style={{ backgroundColor: "#fff", padding: "24px", borderRadius: "4px", maxWidth: "320px" }}>
-            <p>Yakin hapus "{deleteTarget.name}"?</p>
-            <button onClick={handleDeleteConfirm}>Ya, Hapus</button>{" "}
-            <button onClick={() => setDeleteTarget(null)}>Batal</button>
+          <div style={{ ...cardStyle, padding: spacing.xl, maxWidth: "360px", textAlign: "center" }}>
+            <div
+              style={{
+                width: "48px",
+                height: "48px",
+                margin: `0 auto ${spacing.md}`,
+                borderRadius: "50%",
+                backgroundColor: colors.dangerBg,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "22px",
+              }}
+            >
+              🗑
+            </div>
+            <h3 style={{ margin: 0, color: colors.textPrimary }}>Delete Product</h3>
+            <p style={{ color: colors.textSecondary, fontSize: "14px" }}>
+              Are you sure you want to delete <strong>“{deleteTarget.name}”</strong>? This action
+              cannot be undone.
+            </p>
+            <div style={{ display: "flex", gap: spacing.sm, justifyContent: "center" }}>
+              <button
+                onClick={() => setDeleteTarget(null)}
+                style={{
+                  padding: "10px 24px",
+                  backgroundColor: colors.card,
+                  color: colors.textPrimary,
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: radius.sm,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteConfirm}
+                style={{
+                  padding: "10px 24px",
+                  backgroundColor: colors.danger,
+                  color: "#fff",
+                  border: "none",
+                  borderRadius: radius.sm,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Delete
+              </button>
+            </div>
           </div>
         </div>
       )}
