@@ -1,12 +1,8 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 
-import { getProductById } from "../../data/products";
-
-interface CheckoutLocationState {
-  product_id: string;
-  selected_qty: number;
-}
+import { useCart } from "../../context/useCart";
+import { useAuth } from "../../context/useAuth";
 
 interface ShippingForm {
   full_name: string;
@@ -24,9 +20,6 @@ const emptyForm: ShippingForm = {
   postal_code: "",
 };
 
-// Login Google belum full flow (SKA-38/Sprint 2) — email di-mock dulu, nanti diganti data dari /auth/me
-const MOCK_USER_EMAIL = "buyer@example.com";
-
 function formatPrice(price: number) {
   return new Intl.NumberFormat("id-ID", {
     style: "currency",
@@ -36,23 +29,15 @@ function formatPrice(price: number) {
 }
 
 function Checkout() {
-  const location = useLocation();
-  const state = location.state as CheckoutLocationState | null;
-  const product = state ? getProductById(state.product_id) : undefined;
+  const { items, totalPrice } = useCart();
+  const { email } = useAuth();
 
   const [form, setForm] = useState<ShippingForm>(emptyForm);
 
-  if (!state || !product) {
-    return (
-      <div>
-        <h1>Checkout</h1>
-        <p>Belum ada produk yang dipilih. Silakan pilih produk terlebih dahulu.</p>
-        <Link to="/">Kembali ke Beranda</Link>
-      </div>
-    );
+  if (items.length === 0) {
+    return <Navigate to="/cart" replace />;
   }
 
-  const subtotal = product.price * state.selected_qty;
   const isFormValid = Object.values(form).every((value) => value.trim() !== "");
 
   const handleFieldChange =
@@ -63,8 +48,7 @@ function Checkout() {
   const handlePayNow = (e: FormEvent) => {
     e.preventDefault();
     console.log("checkout payload (belum wired ke BE)", {
-      product_id: product.product_id,
-      selected_qty: state.selected_qty,
+      items: items.map((item) => ({ product_id: item.product_id, qty: item.qty })),
       shipping: form,
     });
   };
@@ -82,19 +66,29 @@ function Checkout() {
 
       <section style={{ marginBottom: "24px" }}>
         <h2>Ringkasan Pesanan</h2>
-        <div style={{ display: "flex", gap: "16px", alignItems: "center" }}>
-          <img
-            src={product.thumbnail_url}
-            alt={product.name}
-            style={{ width: "72px", height: "72px", borderRadius: "8px", objectFit: "cover" }}
-          />
-          <div>
-            <p style={{ margin: 0, fontWeight: 600 }}>{product.name}</p>
-            <p style={{ margin: "4px 0 0", color: "#555" }}>
-              {state.selected_qty} x {formatPrice(product.price)}
-            </p>
+        {items.map((item) => (
+          <div
+            key={item.product_id}
+            style={{ display: "flex", gap: "16px", alignItems: "center", marginBottom: "8px" }}
+          >
+            <img
+              src={item.thumbnail_url}
+              alt={item.name}
+              style={{ width: "56px", height: "56px", borderRadius: "8px", objectFit: "cover" }}
+            />
+            <div>
+              <p style={{ margin: 0, fontWeight: 600 }}>{item.name}</p>
+              <p style={{ margin: "4px 0 0", color: "#555" }}>
+                {item.qty} x {formatPrice(item.price)}
+              </p>
+            </div>
+            <div style={{ marginLeft: "auto", fontWeight: 600 }}>
+              {formatPrice(item.price * item.qty)}
+            </div>
           </div>
-          <div style={{ marginLeft: "auto", fontWeight: 600 }}>{formatPrice(subtotal)}</div>
+        ))}
+        <div style={{ textAlign: "right", fontWeight: 700, marginTop: "8px" }}>
+          Grand Total: {formatPrice(totalPrice)}
         </div>
       </section>
 
@@ -103,7 +97,12 @@ function Checkout() {
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <label style={labelStyle}>
             Email
-            <input type="email" value={MOCK_USER_EMAIL} readOnly style={{ ...inputStyle, backgroundColor: "#f5f5f5" }} />
+            <input
+              type="email"
+              value={email ?? ""}
+              readOnly
+              style={{ ...inputStyle, backgroundColor: "#f5f5f5" }}
+            />
           </label>
           <label style={labelStyle}>
             Nama Lengkap
