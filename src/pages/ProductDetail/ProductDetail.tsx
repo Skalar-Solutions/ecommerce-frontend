@@ -1,7 +1,11 @@
-import { useEffect, useState, type ChangeEvent, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
+import { ShieldCheck, ShoppingBag } from "lucide-react";
 
-import { getProductById } from "../../data/products";
+import { getProductById, products } from "../../data/products";
+import ProductCard from "../../components/ProductCard";
+import Badge from "../../components/Badge";
+import QuantityStepper from "../../components/QuantityStepper";
 import { useCart } from "../../context/useCart";
 import { colors, fontFamily, radius, spacing } from "../../styles/theme";
 
@@ -17,7 +21,7 @@ const badgeBase: CSSProperties = {
   display: "inline-block",
   padding: "4px 12px",
   borderRadius: radius.pill,
-  fontSize: "13px",
+  fontSize: "14px",
   fontWeight: 600,
 };
 
@@ -27,7 +31,6 @@ function ProductDetail() {
   const { addItem } = useCart();
 
   const [selectedQty, setSelectedQty] = useState(1);
-  const [qtyInput, setQtyInput] = useState("1");
   const [showAddedToast, setShowAddedToast] = useState(false);
 
   useEffect(() => {
@@ -42,23 +45,9 @@ function ProductDetail() {
 
   const isOutOfStock = product.stock_qty === 0;
 
-  const commitQty = (nextQty: number) => {
-    const clamped = Math.min(Math.max(nextQty, 1), product.stock_qty);
-    setSelectedQty(clamped);
-    setQtyInput(String(clamped));
-  };
-
-  const decreaseQty = () => commitQty(selectedQty - 1);
-  const increaseQty = () => commitQty(selectedQty + 1);
-
-  const handleQtyInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    setQtyInput(e.target.value);
-  };
-
-  const handleQtyInputBlur = () => {
-    const parsed = Number(qtyInput);
-    commitQty(Number.isNaN(parsed) ? 1 : Math.trunc(parsed));
-  };
+  const relatedProducts = products
+    .filter((p) => p.category === product.category && p.product_id !== product.product_id)
+    .slice(0, 4);
 
   const handleAddToCart = () => {
     addItem({
@@ -71,23 +60,14 @@ function ProductDetail() {
     setShowAddedToast(true);
   };
 
-  const stepperButtonStyle: CSSProperties = {
-    width: "36px",
-    height: "36px",
-    borderRadius: radius.sm,
-    border: `1px solid ${colors.border}`,
-    backgroundColor: colors.card,
-    cursor: "pointer",
-    fontSize: "18px",
-  };
-
   return (
     <div style={{ maxWidth: "1100px", margin: "0 auto" }}>
-      <p style={{ color: colors.textSecondary, marginBottom: spacing.lg }}>
-        <Link to="/" style={{ color: colors.textSecondary, textDecoration: "none" }}>
+      <p style={{ color: colors.mutedForeground, marginBottom: spacing.lg }}>
+        <Link to="/" style={{ color: colors.mutedForeground, textDecoration: "none" }}>
           Products
         </Link>{" "}
-        &nbsp;›&nbsp; {product.name}
+        &nbsp;›&nbsp;{" "}
+        <span style={{ color: colors.foreground, fontWeight: 600 }}>{product.name}</span>
       </p>
 
       <div style={{ display: "flex", gap: spacing.xl, flexWrap: "wrap" }}>
@@ -120,71 +100,55 @@ function ProductDetail() {
         </div>
 
         <div style={{ flex: "1 1 360px" }}>
-          {isOutOfStock ? (
-            <span style={{ ...badgeBase, backgroundColor: colors.dangerBg, color: colors.danger }}>
-              Out of Stock
+          <div style={{ display: "flex", gap: spacing.sm }}>
+            <span style={{ ...badgeBase, backgroundColor: colors.muted, color: colors.mutedForeground }}>
+              {product.category}
             </span>
-          ) : (
-            <span style={{ ...badgeBase, backgroundColor: colors.successBg, color: colors.success }}>
-              In Stock
-            </span>
-          )}
+            {isOutOfStock ? (
+              <Badge variant="danger" style={badgeBase}>
+                Out of Stock
+              </Badge>
+            ) : (
+              <Badge variant="success" style={badgeBase}>
+                In Stock
+              </Badge>
+            )}
+          </div>
 
           <h1
             style={{
               fontFamily: fontFamily.heading,
               fontSize: "32px",
               fontWeight: 700,
-              color: colors.textPrimary,
+              color: colors.foreground,
               margin: `${spacing.sm} 0`,
             }}
           >
             {product.name}
           </h1>
-          <p style={{ fontSize: "26px", fontWeight: 700, color: colors.primary, margin: 0 }}>
+          <p style={{ fontSize: "24px", fontWeight: 700, color: colors.primary, margin: 0 }}>
             {formatPrice(product.price)}
           </p>
 
           <hr style={{ border: "none", borderTop: `1px solid ${colors.border}`, margin: `${spacing.lg} 0` }} />
 
-          <h3 style={{ margin: `0 0 ${spacing.sm}`, color: colors.textPrimary }}>Description</h3>
-          <p style={{ color: colors.textSecondary, lineHeight: 1.6 }}>{product.description}</p>
+          <h3 style={{ margin: `0 0 ${spacing.sm}`, color: colors.foreground }}>Description</h3>
+          <p style={{ color: colors.mutedForeground, lineHeight: 1.6 }}>{product.description}</p>
 
           <div style={{ margin: `${spacing.lg} 0` }}>
-            <p style={{ marginBottom: spacing.sm, fontWeight: 600, color: colors.textPrimary }}>
+            <p style={{ marginBottom: spacing.sm, fontWeight: 600, color: colors.foreground }}>
               Quantity
             </p>
-            <div style={{ display: "flex", alignItems: "center", gap: spacing.md }}>
-              <div style={{ display: "flex", alignItems: "center", gap: spacing.sm }}>
-                <button onClick={decreaseQty} disabled={isOutOfStock || selectedQty <= 1} style={stepperButtonStyle}>
-                  -
-                </button>
-                <input
-                  type="number"
-                  min={1}
-                  max={product.stock_qty}
-                  value={qtyInput}
-                  onChange={handleQtyInputChange}
-                  onBlur={handleQtyInputBlur}
-                  disabled={isOutOfStock}
-                  style={{
-                    width: "48px",
-                    height: "36px",
-                    textAlign: "center",
-                    borderRadius: radius.sm,
-                    border: `1px solid ${colors.border}`,
-                  }}
-                />
-                <button
-                  onClick={increaseQty}
-                  disabled={isOutOfStock || selectedQty >= product.stock_qty}
-                  style={stepperButtonStyle}
-                >
-                  +
-                </button>
-              </div>
+            <div style={{ display: "flex", alignItems: "center", gap: spacing.lg }}>
+              <QuantityStepper
+                value={selectedQty}
+                onChange={setSelectedQty}
+                min={1}
+                max={product.stock_qty}
+                disabled={isOutOfStock}
+              />
               {!isOutOfStock && (
-                <span style={{ color: colors.textSecondary, fontSize: "14px" }}>
+                <span style={{ color: colors.mutedForeground, fontSize: "14px" }}>
                   {product.stock_qty} units available
                 </span>
               )}
@@ -200,17 +164,28 @@ function ProductDetail() {
               fontSize: "16px",
               fontWeight: 600,
               color: "#fff",
-              backgroundColor: isOutOfStock ? colors.textSecondary : colors.primary,
+              backgroundColor: isOutOfStock ? colors.mutedForeground : colors.primary,
               border: "none",
               borderRadius: radius.sm,
               cursor: isOutOfStock ? "not-allowed" : "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: spacing.xs,
             }}
           >
-            {isOutOfStock ? "Stok Habis" : "Tambah ke Keranjang"}
+            {isOutOfStock ? (
+              "Stok Habis"
+            ) : (
+              <>
+                <ShoppingBag size={18} color="#fff" />
+                Buy Now — {formatPrice(product.price * selectedQty)}
+              </>
+            )}
           </button>
 
           {showAddedToast && (
-            <p style={{ marginTop: spacing.sm, color: colors.success, fontWeight: 600 }}>
+            <p style={{ marginTop: spacing.sm, color: colors.successForeground, fontWeight: 600 }}>
               ✓ Ditambahkan ke keranjang
             </p>
           )}
@@ -219,17 +194,50 @@ function ProductDetail() {
             style={{
               marginTop: spacing.md,
               padding: spacing.md,
-              backgroundColor: "#EFF6FF",
+              backgroundColor: colors.accent,
               borderRadius: radius.sm,
+              display: "flex",
+              gap: spacing.sm,
+              alignItems: "flex-start",
             }}
           >
-            <p style={{ margin: 0, fontWeight: 600, color: colors.primary }}>Secure Checkout</p>
-            <p style={{ margin: `${spacing.xs} 0 0`, color: colors.textSecondary, fontSize: "14px" }}>
-              Payments processed securely. Your data is protected.
-            </p>
+            <ShieldCheck size={20} color={colors.primary} style={{ marginTop: "2px", flexShrink: 0 }} />
+            <div>
+              <p style={{ margin: 0, fontWeight: 600, color: colors.primary }}>Secure Checkout</p>
+              <p style={{ margin: `${spacing.xs} 0 0`, color: colors.mutedForeground, fontSize: "14px" }}>
+                Payments processed securely. Your data is protected.
+              </p>
+            </div>
           </div>
         </div>
       </div>
+
+      {relatedProducts.length > 0 && (
+        <div style={{ marginTop: "64px" }}>
+          <h2
+            style={{
+              fontFamily: fontFamily.heading,
+              fontSize: "24px",
+              fontWeight: 700,
+              color: colors.foreground,
+            }}
+          >
+            Related Products
+          </h2>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(4, 1fr)",
+              gap: spacing.lg,
+              marginTop: spacing.lg,
+            }}
+          >
+            {relatedProducts.map((p) => (
+              <ProductCard key={p.product_id} product={p} />
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

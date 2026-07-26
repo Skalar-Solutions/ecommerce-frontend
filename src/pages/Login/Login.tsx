@@ -36,7 +36,7 @@ function Login() {
       </button>
 
       <div style={{ marginTop: "24px", paddingTop: "16px", borderTop: "1px dashed #ccc" }}>
-        <p style={{ color: "#888", fontSize: "13px" }}>
+        <p style={{ color: "#888", fontSize: "14px" }}>
           Testing only — belum ada login owner beneran (nunggu BE Auth Foundation seed akun
           owner):
         </p>

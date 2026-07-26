@@ -1,17 +1,20 @@
-import type { CSSProperties } from "react";
-import { Link, Outlet } from "react-router-dom";
+import { Link, Outlet, useNavigate } from "react-router-dom";
+import { ShoppingCart } from "lucide-react";
 
 import { useCart } from "../context/useCart";
-import { colors, fontFamily, radius, spacing } from "../styles/theme";
-
-const navLinkStyle: CSSProperties = {
-  color: "#334155",
-  textDecoration: "none",
-  fontWeight: 500,
-};
+import { useAuth } from "../context/useAuth";
+import { colors, radius, spacing } from "../styles/theme";
+import logo from "../assets/logo.svg";
 
 function CustomerLayout() {
   const { totalCount } = useCart();
+  const { isLoggedIn, email, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSignOut = () => {
+    logout();
+    navigate("/");
+  };
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
@@ -25,52 +28,85 @@ function CustomerLayout() {
           alignItems: "center",
         }}
       >
-        <Link
-          to="/"
-          style={{
-            fontFamily: fontFamily.heading,
-            fontWeight: 700,
-            fontSize: "20px",
-            color: colors.primary,
-            textDecoration: "none",
-          }}
-        >
-          SatuKlik
+        <Link to="/" style={{ display: "flex", alignItems: "center" }}>
+          <img src={logo} alt="Satuklik" style={{ height: "32px" }} />
         </Link>
 
-        <nav style={{ display: "flex", gap: spacing.lg, alignItems: "center" }}>
-          <Link to="/" style={navLinkStyle}>
-            Home
-          </Link>
-          <Link to="/login" style={navLinkStyle}>
-            Login
-          </Link>
-          <Link to="/checkout" style={navLinkStyle}>
-            Checkout
-          </Link>
-          <Link to="/cart" style={{ ...navLinkStyle, position: "relative" }}>
-            Cart
+        <div style={{ display: "flex", gap: spacing.lg, alignItems: "center" }}>
+          <Link to="/cart" style={{ position: "relative", display: "flex", alignItems: "center" }}>
+            <ShoppingCart size={24} color={colors.foreground} />
             {totalCount > 0 && (
               <span
                 style={{
                   position: "absolute",
-                  top: "-8px",
-                  right: "-14px",
-                  backgroundColor: colors.danger,
+                  top: "-6px",
+                  right: "-6px",
+                  backgroundColor: colors.primary,
                   color: "#fff",
-                  borderRadius: radius.pill,
+                  borderRadius: "50%",
+                  width: "18px",
+                  height: "18px",
                   fontSize: "11px",
                   fontWeight: 700,
-                  padding: "1px 6px",
-                  minWidth: "16px",
-                  textAlign: "center",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
                 }}
               >
                 {totalCount}
               </span>
             )}
           </Link>
-        </nav>
+
+          {isLoggedIn ? (
+            <div style={{ display: "flex", alignItems: "center", gap: spacing.sm }}>
+              <div
+                style={{
+                  width: "32px",
+                  height: "32px",
+                  borderRadius: "50%",
+                  backgroundColor: colors.primaryLight,
+                  color: colors.primary,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontWeight: 700,
+                  fontSize: "13px",
+                }}
+              >
+                {email?.charAt(0).toUpperCase()}
+              </div>
+              <span style={{ color: colors.foreground, fontSize: "14px" }}>{email}</span>
+              <button
+                onClick={handleSignOut}
+                style={{
+                  border: "none",
+                  background: "none",
+                  color: colors.mutedForeground,
+                  cursor: "pointer",
+                  fontSize: "14px",
+                }}
+              >
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <Link
+              to="/login"
+              style={{
+                backgroundColor: colors.primary,
+                color: "#fff",
+                padding: "8px 20px",
+                borderRadius: radius.pill,
+                fontWeight: 600,
+                fontSize: "14px",
+                textDecoration: "none",
+              }}
+            >
+              Sign In
+            </Link>
+          )}
+        </div>
       </header>
 
       <main style={{ flex: 1, padding: spacing.xl, backgroundColor: colors.background }}>
@@ -82,12 +118,20 @@ function CustomerLayout() {
           padding: `${spacing.md} ${spacing.xl}`,
           backgroundColor: colors.card,
           borderTop: `1px solid ${colors.border}`,
-          textAlign: "center",
-          color: colors.textSecondary,
-          fontSize: "14px",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: spacing.sm,
         }}
       >
-        © 2026 SatuKlik
+        <img src={logo} alt="Satuklik" style={{ height: "20px" }} />
+        <span style={{ color: colors.mutedForeground, fontSize: "13px" }}>
+          © 2026 Satuklik. All rights reserved.
+        </span>
+        <span style={{ color: colors.inputForeground, fontSize: "13px" }}>
+          Secure payments powered by Xendit
+        </span>
       </footer>
     </div>
   );
