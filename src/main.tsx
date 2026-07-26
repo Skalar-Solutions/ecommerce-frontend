@@ -5,11 +5,14 @@ import { RouterProvider } from "react-router-dom";
 import "./index.css";
 import router from "./routes";
 import { CartProvider } from "./context/CartProvider";
+import { AuthProvider } from "./context/AuthProvider";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <CartProvider>
-      <RouterProvider router={router} />
-    </CartProvider>
+    <AuthProvider>
+      <CartProvider>
+        <RouterProvider router={router} />
+      </CartProvider>
+    </AuthProvider>
   </StrictMode>
 );
