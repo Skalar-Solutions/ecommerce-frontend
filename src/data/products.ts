@@ -16,6 +16,7 @@ export const products: Product[] = [
     description: "Kaos katun combed 24s, adem dipakai harian, tersedia berbagai ukuran.",
     stock_qty: 12,
     created_at: "2026-07-12",
+    category: "Apparel",
   },
   {
     product_id: "2",
@@ -26,6 +27,7 @@ export const products: Product[] = [
     description: "Chino slim fit bahan stretch, nyaman dipakai kerja maupun santai.",
     stock_qty: 5,
     created_at: "2026-07-11",
+    category: "Apparel",
   },
   {
     product_id: "3",
@@ -36,6 +38,7 @@ export const products: Product[] = [
     description: "Sneakers putih clean, cocok buat outfit apapun.",
     stock_qty: 0,
     created_at: "2026-07-10",
+    category: "Footwear",
   },
   {
     product_id: "4",
@@ -46,6 +49,7 @@ export const products: Product[] = [
     description: "Ransel kanvas tebal, muat laptop 14 inci.",
     stock_qty: 8,
     created_at: "2026-07-09",
+    category: "Accessories",
   },
   {
     product_id: "5",
@@ -56,6 +60,7 @@ export const products: Product[] = [
     description: "Jaket bomber water-resistant, cocok buat cuaca dingin.",
     stock_qty: 3,
     created_at: "2026-07-08",
+    category: "Apparel",
   },
   {
     product_id: "6",
@@ -66,6 +71,7 @@ export const products: Product[] = [
     description: "Topi baseball adjustable, bahan katun twill.",
     stock_qty: 20,
     created_at: "2026-07-07",
+    category: "Accessories",
   },
   {
     product_id: "7",
@@ -76,6 +82,7 @@ export const products: Product[] = [
     description: "Kemeja flanel motif kotak, bahan tebal nyaman.",
     stock_qty: 7,
     created_at: "2026-07-06",
+    category: "Apparel",
   },
   {
     product_id: "8",
@@ -86,6 +93,7 @@ export const products: Product[] = [
     description: "Dompet kulit asli, slot kartu banyak, tipis di kantong.",
     stock_qty: 15,
     created_at: "2026-07-05",
+    category: "Accessories",
   },
   {
     product_id: "9",
@@ -96,6 +104,7 @@ export const products: Product[] = [
     description: "Jam tangan analog tahan air, tali kulit genuine.",
     stock_qty: 4,
     created_at: "2026-07-04",
+    category: "Accessories",
   },
   {
     product_id: "10",
@@ -106,6 +115,7 @@ export const products: Product[] = [
     description: "Kacamata hitam UV protection, frame ringan.",
     stock_qty: 9,
     created_at: "2026-07-03",
+    category: "Accessories",
   },
   {
     product_id: "11",
@@ -116,6 +126,7 @@ export const products: Product[] = [
     description: "Sandal slide empuk, sol anti-slip.",
     stock_qty: 18,
     created_at: "2026-07-02",
+    category: "Footwear",
   },
   {
     product_id: "12",
@@ -126,6 +137,7 @@ export const products: Product[] = [
     description: "Ikat pinggang kulit asli, gesper stainless.",
     stock_qty: 10,
     created_at: "2026-07-01",
+    category: "Accessories",
   },
 ];
 

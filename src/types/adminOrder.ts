@@ -1,4 +1,4 @@
-export type FulfillmentStatus = "pending" | "diproses" | "selesai";
+export type FulfillmentStatus = "pending" | "processing" | "completed";
 
 export interface AdminOrderItem {
   product_name: string;

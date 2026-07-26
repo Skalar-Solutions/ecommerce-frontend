@@ -1,27 +1,28 @@
-import { useState, type ChangeEvent, type CSSProperties, type FormEvent } from "react";
+import { useState, type CSSProperties } from "react";
+import { useNavigate } from "react-router-dom";
+import { Search, ArrowUpDown, ChevronDown, Plus, Pencil, Trash2 } from "lucide-react";
 
-import { products as initialProducts } from "../../../data/products";
 import type { Product } from "../../../types/product";
+import { useProducts } from "../../../context/useProducts";
 import { colors, fontFamily, radius, spacing } from "../../../styles/theme";
+import Modal from "../../../components/Modal";
+import Button from "../../../components/Button";
+import Badge from "../../../components/Badge";
+import Pagination from "../../../components/Pagination";
 
-const PLACEHOLDER_IMAGE_URL = "https://placehold.co/400x400/e5e7eb/64748b?text=No+Image";
-const IMAGE_URL_PATTERN = /^https:\/\/.+\.(jpg|jpeg|png|webp)$/i;
+const PAGE_SIZE = 6;
 
-interface ProductFormState {
-  name: string;
-  price: string;
-  description: string;
-  stock_qty: string;
-  image_url: string;
-}
+type SortOption = "none" | "name_asc" | "name_desc" | "price_asc" | "price_desc" | "stock_asc" | "stock_desc";
 
-const emptyFormState: ProductFormState = {
-  name: "",
-  price: "",
-  description: "",
-  stock_qty: "",
-  image_url: "",
-};
+const SORT_OPTIONS: { value: SortOption; label: string }[] = [
+  { value: "none", label: "None" },
+  { value: "name_asc", label: "Name a-z" },
+  { value: "name_desc", label: "Name z-a" },
+  { value: "price_asc", label: "Price low-high" },
+  { value: "price_desc", label: "Price high-low" },
+  { value: "stock_asc", label: "Stock low-high" },
+  { value: "stock_desc", label: "Stock high-low" },
+];
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat("id-ID", {
@@ -29,14 +30,6 @@ function formatPrice(price: number) {
     currency: "IDR",
     maximumFractionDigits: 0,
   }).format(price);
-}
-
-function validateImageUrl(url: string): string | null {
-  if (url.trim() === "") return null;
-  if (!IMAGE_URL_PATTERN.test(url.trim())) {
-    return "Format URL gambar tidak valid. URL harus menggunakan https:// dan berakhiran .jpg, .jpeg, .png, atau .webp.";
-  }
-  return null;
 }
 
 const cardStyle: CSSProperties = {
@@ -48,8 +41,9 @@ const cardStyle: CSSProperties = {
 const thStyle: CSSProperties = {
   textAlign: "left",
   padding: spacing.md,
-  fontSize: "13px",
-  color: colors.textSecondary,
+  fontSize: "14px",
+  color: colors.mutedForeground,
+  backgroundColor: colors.background,
   borderBottom: `1px solid ${colors.border}`,
 };
 
@@ -58,112 +52,89 @@ const tdStyle: CSSProperties = {
   borderBottom: `1px solid ${colors.border}`,
 };
 
-const labelStyle: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: spacing.xs,
+const editButtonStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: "6px",
+  padding: "6px 12px",
+  borderRadius: radius.md,
+  border: "none",
+  backgroundColor: "transparent",
+  color: colors.iconDefault,
   fontWeight: 600,
-  color: colors.textPrimary,
   fontSize: "14px",
+  cursor: "pointer",
 };
 
-const inputStyle: CSSProperties = {
-  padding: "10px 12px",
-  borderRadius: radius.sm,
-  border: `1px solid ${colors.border}`,
-  fontFamily: fontFamily.body,
+const deleteButtonStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: "6px 8px",
+  borderRadius: radius.md,
+  border: "none",
+  backgroundColor: "transparent",
+  cursor: "pointer",
+};
+
+const toolbarFieldBase: CSSProperties = {
+  height: "40px",
+  boxSizing: "border-box",
+  border: `1.27px solid ${colors.border}`,
+  borderRadius: "14px",
+  backgroundColor: "#FFFFFF",
+  fontFamily: fontFamily.heading,
   fontSize: "14px",
+  outline: "none",
 };
 
 function AdminProducts() {
-  const [products, setProducts] = useState<Product[]>(initialProducts);
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<ProductFormState>(emptyFormState);
-  const [imageUrlError, setImageUrlError] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const { products, deleteProduct } = useProducts();
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
-
-  const openAddForm = () => {
-    setEditingId(null);
-    setForm(emptyFormState);
-    setImageUrlError(null);
-    setIsFormOpen(true);
-  };
-
-  const openEditForm = (product: Product) => {
-    setEditingId(product.product_id);
-    setForm({
-      name: product.name,
-      price: String(product.price),
-      description: product.description,
-      stock_qty: String(product.stock_qty),
-      image_url: product.thumbnail_url,
-    });
-    setImageUrlError(null);
-    setIsFormOpen(true);
-  };
-
-  const closeForm = () => setIsFormOpen(false);
-
-  const handleFieldChange =
-    (field: keyof ProductFormState) =>
-    (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      setForm((prev) => ({ ...prev, [field]: e.target.value }));
-    };
-
-  const handleImageUrlBlur = () => {
-    setImageUrlError(validateImageUrl(form.image_url));
-  };
-
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-
-    const error = validateImageUrl(form.image_url);
-    if (error) {
-      setImageUrlError(error);
-      return;
-    }
-
-    const resolvedImageUrl = form.image_url.trim() || PLACEHOLDER_IMAGE_URL;
-
-    if (editingId) {
-      setProducts((prev) =>
-        prev.map((product) =>
-          product.product_id === editingId
-            ? {
-                ...product,
-                name: form.name,
-                price: Number(form.price) || 0,
-                description: form.description,
-                stock_qty: Number(form.stock_qty) || 0,
-                thumbnail_url: resolvedImageUrl,
-                images: [resolvedImageUrl],
-              }
-            : product
-        )
-      );
-    } else {
-      const newProduct: Product = {
-        product_id: `local-${Date.now()}`,
-        name: form.name,
-        price: Number(form.price) || 0,
-        description: form.description,
-        stock_qty: Number(form.stock_qty) || 0,
-        thumbnail_url: resolvedImageUrl,
-        images: [resolvedImageUrl],
-        created_at: new Date().toISOString().slice(0, 10),
-      };
-      setProducts((prev) => [newProduct, ...prev]);
-    }
-
-    setIsFormOpen(false);
-  };
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<SortOption>("none");
+  const [isSortOpen, setIsSortOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const handleDeleteConfirm = () => {
     if (!deleteTarget) return;
-    setProducts((prev) => prev.filter((product) => product.product_id !== deleteTarget.product_id));
+    deleteProduct(deleteTarget.product_id);
     setDeleteTarget(null);
   };
+
+  const query = searchQuery.trim().toLowerCase();
+  const filteredProducts = products
+    .filter((product) => {
+      if (!query) return true;
+      return (
+        product.name.toLowerCase().includes(query) ||
+        product.product_id.toLowerCase().includes(query) ||
+        product.category.toLowerCase().includes(query)
+      );
+    })
+    .sort((a, b) => {
+      switch (sortBy) {
+        case "name_asc":
+          return a.name.localeCompare(b.name);
+        case "name_desc":
+          return b.name.localeCompare(a.name);
+        case "price_asc":
+          return a.price - b.price;
+        case "price_desc":
+          return b.price - a.price;
+        case "stock_asc":
+          return a.stock_qty - b.stock_qty;
+        case "stock_desc":
+          return b.stock_qty - a.stock_qty;
+        default:
+          return 0;
+      }
+    });
+
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const pageProducts = filteredProducts.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
     <div>
@@ -175,37 +146,131 @@ function AdminProducts() {
           marginBottom: spacing.lg,
         }}
       >
-        <h1 style={{ fontFamily: fontFamily.heading, color: colors.textPrimary, margin: 0 }}>
+        <h1 style={{ fontFamily: fontFamily.heading, color: colors.foreground, margin: 0 }}>
           Product Management
         </h1>
-        <button
-          onClick={openAddForm}
-          style={{
-            padding: "10px 20px",
-            backgroundColor: colors.primary,
-            color: "#fff",
-            border: "none",
-            borderRadius: radius.sm,
-            fontWeight: 600,
-            cursor: "pointer",
-          }}
-        >
-          + Add Product
-        </button>
       </div>
 
-      <div style={cardStyle}>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+      <div style={{ display: "flex", gap: "12px", marginBottom: spacing.lg }}>
+        <div style={{ position: "relative", flex: 1 }}>
+          <Search
+            size={15}
+            color={colors.inputForeground}
+            style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}
+          />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
+            placeholder="Search by name, ID, or category..."
+            style={{
+              ...toolbarFieldBase,
+              width: "100%",
+              padding: "0 12px 0 36px",
+              color: colors.foreground,
+            }}
+          />
+        </div>
+
+        <div style={{ position: "relative" }}>
+          <button
+            onClick={() => setIsSortOpen((prev) => !prev)}
+            style={{
+              ...toolbarFieldBase,
+              width: "175px",
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              padding: "0 12px",
+              color: colors.mutedForeground,
+              cursor: "pointer",
+            }}
+          >
+            <ArrowUpDown size={14} color={colors.mutedForeground} />
+            <span style={{ flex: 1, textAlign: "left" }}>Sort by</span>
+            <ChevronDown size={13} color={colors.inputForeground} />
+          </button>
+
+          {isSortOpen && (
+            <>
+              <div onClick={() => setIsSortOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 10 }} />
+              <div
+                style={{
+                  position: "absolute",
+                  top: "50px",
+                  left: 0,
+                  width: "175px",
+                  backgroundColor: "#FFFFFF",
+                  border: `1.27px solid ${colors.border}`,
+                  borderRadius: "14px",
+                  padding: "8px 12px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "8px",
+                  zIndex: 20,
+                }}
+              >
+                {SORT_OPTIONS.map((option) => (
+                  <button
+                    key={option.value}
+                    onClick={() => {
+                      setSortBy(option.value);
+                      setCurrentPage(1);
+                      setIsSortOpen(false);
+                    }}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      padding: 0,
+                      textAlign: "left",
+                      fontFamily: fontFamily.heading,
+                      fontSize: "14px",
+                      color: colors.mutedForeground,
+                      fontWeight: option.value === sortBy ? 600 : 400,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+        <Button
+          variant="primary"
+          onClick={() => navigate("/admin/products/new")}
+          icon={<Plus />}
+          style={{ padding: "10px 20px", fontSize: "14px" }}
+        >
+          Add Product
+        </Button>
+      </div>
+
+      <div style={{ ...cardStyle, overflow: "hidden" }}>
+        <table style={{ width: "100%", tableLayout: "fixed", borderCollapse: "collapse" }}>
+          <colgroup>
+            <col style={{ width: "32%" }} />
+            <col style={{ width: "16%" }} />
+            <col style={{ width: "14%" }} />
+            <col style={{ width: "16%" }} />
+            <col style={{ width: "22%" }} />
+          </colgroup>
           <thead>
             <tr>
               <th style={thStyle}>PRODUCT</th>
               <th style={thStyle}>PRICE</th>
               <th style={thStyle}>STOCK</th>
+              <th style={thStyle}>CATEGORY</th>
               <th style={thStyle}>ACTIONS</th>
             </tr>
           </thead>
           <tbody>
-            {products.map((product) => {
+            {pageProducts.map((product) => {
               const isOutOfStock = product.stock_qty === 0;
               return (
                 <tr key={product.product_id}>
@@ -216,238 +281,133 @@ function AdminProducts() {
                         alt={product.name}
                         style={{ width: "40px", height: "40px", borderRadius: radius.sm, objectFit: "cover" }}
                       />
-                      <span style={{ fontWeight: 600, color: colors.textPrimary }}>{product.name}</span>
+                      <span
+                        style={{
+                          fontWeight: 600,
+                          color: colors.foreground,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {product.name}
+                      </span>
                     </div>
                   </td>
                   <td style={{ ...tdStyle, fontWeight: 700, color: colors.primary }}>
                     {formatPrice(product.price)}
                   </td>
                   <td style={tdStyle}>
-                    <span
-                      style={{
-                        padding: "2px 10px",
-                        borderRadius: radius.pill,
-                        fontSize: "13px",
-                        fontWeight: 600,
-                        backgroundColor: isOutOfStock ? colors.dangerBg : colors.successBg,
-                        color: isOutOfStock ? colors.danger : colors.success,
-                      }}
-                    >
+                    <Badge variant={isOutOfStock ? "danger" : "success"}>
                       {isOutOfStock ? "Out of Stock" : "In Stock"}
-                    </span>
+                    </Badge>
                   </td>
+                  <td style={{ ...tdStyle, color: colors.mutedForeground }}>{product.category}</td>
                   <td style={tdStyle}>
-                    <button
-                      onClick={() => openEditForm(product)}
-                      style={{
-                        border: "none",
-                        background: "none",
-                        color: colors.primary,
-                        cursor: "pointer",
-                        fontWeight: 600,
-                        marginRight: spacing.md,
-                      }}
-                    >
-                      ✎ Edit
-                    </button>
-                    <button
-                      onClick={() => setDeleteTarget(product)}
-                      style={{
-                        border: "none",
-                        background: "none",
-                        color: colors.danger,
-                        cursor: "pointer",
-                        fontWeight: 600,
-                      }}
-                    >
-                      🗑 Hapus
-                    </button>
+                    <div style={{ display: "flex", alignItems: "center", gap: spacing.sm }}>
+                      <button
+                        onClick={() => navigate(`/admin/products/${product.product_id}/edit`)}
+                        style={editButtonStyle}
+                      >
+                        <Pencil size={13} color={colors.iconDefault} />
+                        Edit
+                      </button>
+                      <button onClick={() => setDeleteTarget(product)} style={deleteButtonStyle}>
+                        <Trash2 size={13} color={colors.dangerForeground} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               );
             })}
+            {Array.from({ length: Math.max(0, PAGE_SIZE - pageProducts.length) }, (_, i) => (
+              <tr key={`filler-${i}`} aria-hidden="true">
+                <td colSpan={5} style={tdStyle}>
+                  <div style={{ display: "flex", alignItems: "center", gap: spacing.sm, visibility: "hidden" }}>
+                    <div style={{ width: "40px", height: "40px" }} />
+                    <span>&nbsp;</span>
+                  </div>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
 
-      {isFormOpen && (
-        <div style={{ ...cardStyle, padding: spacing.lg, marginTop: spacing.lg, maxWidth: "480px" }}>
-          <h2 style={{ fontFamily: fontFamily.heading, marginTop: 0, color: colors.textPrimary }}>
-            {editingId ? "Edit Product" : "Add Product"}
-          </h2>
+      <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setCurrentPage} />
 
-          <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: spacing.md }}>
-            <label style={labelStyle}>
-              Product Name *
-              <input
-                type="text"
-                value={form.name}
-                onChange={handleFieldChange("name")}
-                placeholder="e.g. Premium Wireless Headphones"
-                required
-                style={inputStyle}
-              />
-            </label>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: spacing.md }}>
-              <label style={labelStyle}>
-                Price (IDR) *
-                <input
-                  type="number"
-                  min={0}
-                  value={form.price}
-                  onChange={handleFieldChange("price")}
-                  required
-                  style={inputStyle}
-                />
-              </label>
-              <label style={labelStyle}>
-                Stock *
-                <input
-                  type="number"
-                  min={0}
-                  value={form.stock_qty}
-                  onChange={handleFieldChange("stock_qty")}
-                  required
-                  style={inputStyle}
-                />
-              </label>
-            </div>
-
-            <label style={labelStyle}>
-              Description *
-              <textarea
-                value={form.description}
-                onChange={handleFieldChange("description")}
-                placeholder="Product description..."
-                required
-                style={{ ...inputStyle, minHeight: "80px", fontFamily: fontFamily.body }}
-              />
-            </label>
-
-            <label style={labelStyle}>
-              Image URL
-              <input
-                type="text"
-                value={form.image_url}
-                onChange={handleFieldChange("image_url")}
-                onBlur={handleImageUrlBlur}
-                placeholder="https://..."
-                style={{
-                  ...inputStyle,
-                  border: imageUrlError ? `1px solid ${colors.danger}` : inputStyle.border,
-                }}
-              />
-              {imageUrlError && (
-                <span style={{ color: colors.danger, fontSize: "13px", fontWeight: 400 }}>
-                  {imageUrlError}
-                </span>
-              )}
-            </label>
-
-            <div style={{ display: "flex", gap: spacing.sm, marginTop: spacing.sm }}>
-              <button
-                type="submit"
-                style={{
-                  padding: "10px 24px",
-                  backgroundColor: colors.primary,
-                  color: "#fff",
-                  border: "none",
-                  borderRadius: radius.sm,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
-              >
-                Save Product
-              </button>
-              <button
-                type="button"
-                onClick={closeForm}
-                style={{
-                  padding: "10px 24px",
-                  backgroundColor: colors.card,
-                  color: colors.textPrimary,
-                  border: `1px solid ${colors.border}`,
-                  borderRadius: radius.sm,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {deleteTarget && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: "rgba(15, 23, 42, 0.5)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <div style={{ ...cardStyle, padding: spacing.xl, maxWidth: "360px", textAlign: "center" }}>
+      <Modal isOpen={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)}>
+        {deleteTarget && (
+          <>
             <div
               style={{
                 width: "48px",
                 height: "48px",
-                margin: `0 auto ${spacing.md}`,
-                borderRadius: "50%",
-                backgroundColor: colors.dangerBg,
+                margin: "0 auto",
+                borderRadius: radius.pill,
+                backgroundColor: "#FEF2F2",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: "22px",
               }}
             >
-              🗑
+              <Trash2 size={22} color={colors.dangerForeground} strokeWidth={1.83} />
             </div>
-            <h3 style={{ margin: 0, color: colors.textPrimary }}>Delete Product</h3>
-            <p style={{ color: colors.textSecondary, fontSize: "14px" }}>
+            <h3
+              style={{
+                margin: 0,
+                paddingTop: "16px",
+                fontFamily: fontFamily.heading,
+                fontWeight: 600,
+                fontSize: "18px",
+                color: colors.foreground,
+              }}
+            >
+              Delete Product
+            </h3>
+            <p
+              style={{
+                margin: 0,
+                paddingTop: "8px",
+                fontFamily: fontFamily.heading,
+                fontWeight: 400,
+                fontSize: "14px",
+                lineHeight: "20px",
+                color: colors.iconDefault,
+              }}
+            >
               Are you sure you want to delete <strong>“{deleteTarget.name}”</strong>? This action
               cannot be undone.
             </p>
-            <div style={{ display: "flex", gap: spacing.sm, justifyContent: "center" }}>
-              <button
+            <div style={{ display: "flex", gap: "12px", paddingTop: "24px" }}>
+              <Button
+                variant="outline"
                 onClick={() => setDeleteTarget(null)}
-                style={{
-                  padding: "10px 24px",
-                  backgroundColor: colors.card,
-                  color: colors.textPrimary,
-                  border: `1px solid ${colors.border}`,
-                  borderRadius: radius.sm,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
+                style={{ flex: 1, padding: "10px 20px", fontSize: "14px" }}
               >
                 Cancel
-              </button>
+              </Button>
               <button
                 onClick={handleDeleteConfirm}
                 style={{
-                  padding: "10px 24px",
-                  backgroundColor: colors.danger,
+                  flex: 1,
+                  padding: "10px 20px",
+                  backgroundColor: colors.dangerForeground,
                   color: "#fff",
                   border: "none",
-                  borderRadius: radius.sm,
+                  borderRadius: radius.md,
+                  fontFamily: fontFamily.heading,
                   fontWeight: 600,
+                  fontSize: "14px",
                   cursor: "pointer",
                 }}
               >
                 Delete
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
     </div>
   );
 }

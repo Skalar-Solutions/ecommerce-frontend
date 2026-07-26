@@ -1,26 +1,29 @@
 import { Link, useParams } from "react-router-dom";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
+import { ArrowLeft, ChevronRight, CheckCircle2, RefreshCw, Clock } from "lucide-react";
 
 import { adminOrders } from "../../../data/adminOrders";
 import type { FulfillmentStatus } from "../../../types/adminOrder";
 import { colors, fontFamily, radius, spacing } from "../../../styles/theme";
+import Card from "../../../components/Card";
+import StatusDropdown, { type StatusDropdownOption } from "../../../components/StatusDropdown";
 
-const STATUS_OPTIONS: { value: FulfillmentStatus; label: string }[] = [
-  { value: "pending", label: "Pending" },
-  { value: "diproses", label: "Diproses" },
-  { value: "selesai", label: "Selesai" },
+const STATUS_OPTIONS: StatusDropdownOption<FulfillmentStatus>[] = [
+  { value: "pending", label: "Pending", backgroundColor: colors.warning, color: colors.warningForeground },
+  { value: "processing", label: "Processing", backgroundColor: colors.accent, color: colors.primary },
+  { value: "completed", label: "Completed", backgroundColor: colors.success, color: colors.successForeground },
 ];
 
-const STATUS_BADGE_STYLE: Record<FulfillmentStatus, { backgroundColor: string; color: string }> = {
-  pending: { backgroundColor: "#FEF3C7", color: "#92400E" },
-  diproses: { backgroundColor: colors.infoBg, color: colors.info },
-  selesai: { backgroundColor: colors.successBg, color: colors.success },
+const STATUS_MESSAGE_COLOR: Record<FulfillmentStatus, string> = {
+  pending: colors.warningForeground,
+  processing: colors.primary,
+  completed: "#16A34A",
 };
 
 const STATUS_MESSAGE: Record<FulfillmentStatus, string> = {
   pending: "Order is waiting to be processed.",
-  diproses: "Order is being packed and prepared for shipment.",
-  selesai: "✓ Order completed.",
+  processing: "Order is being packed and prepared for shipment.",
+  completed: "Order completed.",
 };
 
 function formatPrice(price: number) {
@@ -31,20 +34,26 @@ function formatPrice(price: number) {
   }).format(price);
 }
 
-const cardStyle = {
-  backgroundColor: colors.card,
-  border: `1px solid ${colors.border}`,
-  borderRadius: radius.md,
-  padding: spacing.lg,
+const cardLabelStyle: CSSProperties = {
+  margin: 0,
+  fontFamily: fontFamily.heading,
+  fontSize: "14px",
+  fontWeight: 600,
+  letterSpacing: "0.35px",
+  textTransform: "uppercase",
+  color: colors.foreground,
 };
 
-const cardLabelStyle = {
-  margin: 0,
-  fontSize: "12px",
-  fontWeight: 700,
-  color: colors.textSecondary,
-  letterSpacing: "0.5px",
-};
+function StatusIcon({ status }: { status: FulfillmentStatus }) {
+  const color = STATUS_MESSAGE_COLOR[status];
+  if (status === "completed") {
+    return <CheckCircle2 size={15} color={color} strokeWidth={1.25} />;
+  }
+  if (status === "processing") {
+    return <RefreshCw size={15} color={color} strokeWidth={1.25} />;
+  }
+  return <Clock size={15} color={color} strokeWidth={1.25} />;
+}
 
 function AdminOrderDetail() {
   const { order_id } = useParams<{ order_id: string }>();
@@ -62,92 +71,195 @@ function AdminOrderDetail() {
   }
 
   return (
-    <div style={{ maxWidth: "900px" }}>
-      <h1 style={{ fontFamily: fontFamily.heading, color: colors.textPrimary }}>Order Detail</h1>
-      <p style={{ color: colors.textSecondary, marginBottom: spacing.lg }}>
-        <Link to="/admin/orders" style={{ color: colors.textSecondary, textDecoration: "none" }}>
-          ← Orders
-        </Link>{" "}
-        &nbsp;›&nbsp; {order.order_id}
-      </p>
+    <div>
+      <h1
+        style={{
+          fontFamily: fontFamily.heading,
+          fontWeight: 700,
+          fontSize: "24px",
+          color: colors.foreground,
+          margin: 0,
+        }}
+      >
+        Order Detail
+      </h1>
 
-      <div style={{ display: "flex", gap: spacing.lg, flexWrap: "wrap", marginBottom: spacing.lg }}>
-        <div style={{ ...cardStyle, flex: "1 1 260px" }}>
-          <p style={cardLabelStyle}>CUSTOMER</p>
-          <p style={{ margin: `${spacing.xs} 0 0`, fontWeight: 700, color: colors.textPrimary }}>
-            {order.customer_name}
-          </p>
-          <p style={{ margin: `${spacing.xs} 0 0`, color: colors.textSecondary, fontSize: "14px" }}>
-            {order.customer_email}
-          </p>
-          <p style={{ margin: `${spacing.xs} 0 0`, color: colors.textSecondary, fontSize: "14px" }}>
-            {order.customer_phone}
-          </p>
-        </div>
-
-        <div style={{ ...cardStyle, flex: "1 1 260px" }}>
-          <p style={cardLabelStyle}>SHIPPING ADDRESS</p>
-          <p style={{ margin: `${spacing.xs} 0 0`, color: colors.textPrimary, fontSize: "14px" }}>
-            {order.shipping_address}
-          </p>
-          <p style={{ margin: 0, color: colors.textPrimary, fontSize: "14px" }}>
-            {order.shipping_city}, {order.shipping_postal_code}
-          </p>
-        </div>
-      </div>
-
-      <div style={{ ...cardStyle, marginBottom: spacing.lg }}>
-        <p style={cardLabelStyle}>ORDERED PRODUCT</p>
-        {order.items.map((item, index) => (
-          <div
-            key={index}
-            style={{ display: "flex", gap: spacing.md, alignItems: "center", marginTop: spacing.md }}
-          >
-            <img
-              src={item.thumbnail_url}
-              alt={item.product_name}
-              style={{ width: "56px", height: "56px", borderRadius: radius.sm, objectFit: "cover" }}
-            />
-            <div>
-              <p style={{ margin: 0, fontWeight: 700, color: colors.textPrimary }}>
-                {item.product_name}
-              </p>
-              <p style={{ margin: `${spacing.xs} 0`, color: colors.textSecondary, fontSize: "14px" }}>
-                Qty: {item.qty} × {formatPrice(item.price)}
-              </p>
-              <p style={{ margin: 0, fontWeight: 700, color: colors.primary }}>
-                Total: {formatPrice(item.price * item.qty)}
-              </p>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div style={cardStyle}>
-        <p style={cardLabelStyle}>ORDER STATUS</p>
-        <div style={{ display: "flex", alignItems: "center", gap: spacing.md, marginTop: spacing.sm }}>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as FulfillmentStatus)}
+      <div style={{ maxWidth: "768px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px", marginTop: spacing.lg }}>
+          <Link
+            to="/admin/orders"
             style={{
-              padding: "6px 12px",
-              borderRadius: radius.pill,
-              border: "none",
-              fontWeight: 600,
-              fontSize: "13px",
-              ...STATUS_BADGE_STYLE[status],
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              textDecoration: "none",
+              fontFamily: fontFamily.heading,
+              fontWeight: 500,
+              fontSize: "14px",
+              color: colors.mutedForeground,
             }}
           >
-            {STATUS_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <span style={{ color: STATUS_BADGE_STYLE[status].color, fontWeight: 600, fontSize: "14px" }}>
-            {STATUS_MESSAGE[status]}
+            <ArrowLeft size={15} color={colors.mutedForeground} />
+            Orders
+          </Link>
+          <ChevronRight size={14} color={colors.inputForeground} />
+          <span style={{ fontFamily: "'Consolas', monospace", fontSize: "14px", color: colors.foreground }}>
+            {order.order_id}
           </span>
         </div>
+
+        <div style={{ display: "flex", gap: "16px", marginTop: spacing.lg }}>
+          <Card style={{ padding: "20px", flex: 1 }}>
+            <p style={cardLabelStyle}>Customer</p>
+            <p
+              style={{
+                margin: 0,
+                marginTop: "12px",
+                fontFamily: fontFamily.heading,
+                fontWeight: 500,
+                fontSize: "16px",
+                color: colors.foreground,
+              }}
+            >
+              {order.customer_name}
+            </p>
+            <p
+              style={{
+                margin: 0,
+                marginTop: "2px",
+                fontFamily: fontFamily.heading,
+                fontWeight: 400,
+                fontSize: "14px",
+                color: colors.mutedForeground,
+              }}
+            >
+              {order.customer_email}
+            </p>
+            <p
+              style={{
+                margin: 0,
+                fontFamily: fontFamily.heading,
+                fontWeight: 400,
+                fontSize: "14px",
+                color: colors.mutedForeground,
+              }}
+            >
+              {order.customer_phone}
+            </p>
+          </Card>
+
+          <Card style={{ padding: "20px", flex: 1 }}>
+            <p style={cardLabelStyle}>Shipping Address</p>
+            <p
+              style={{
+                margin: 0,
+                marginTop: "12px",
+                fontFamily: fontFamily.heading,
+                fontWeight: 400,
+                fontSize: "14px",
+                color: colors.iconDefault,
+              }}
+            >
+              {order.shipping_address}
+            </p>
+            <p
+              style={{
+                margin: 0,
+                fontFamily: fontFamily.heading,
+                fontWeight: 400,
+                fontSize: "14px",
+                color: colors.iconDefault,
+              }}
+            >
+              {order.shipping_city}, {order.shipping_postal_code}
+            </p>
+          </Card>
+        </div>
+
+        <Card style={{ padding: "20px", marginTop: spacing.lg }}>
+          <p style={cardLabelStyle}>Ordered Product</p>
+          {order.items.map((item, index) => (
+            <div
+              key={index}
+              style={{ display: "flex", gap: "16px", alignItems: "flex-start", marginTop: "16px" }}
+            >
+              <div
+                style={{
+                  width: "64px",
+                  height: "64px",
+                  borderRadius: radius.md,
+                  backgroundColor: colors.muted,
+                  overflow: "hidden",
+                  flexShrink: 0,
+                }}
+              >
+                <img
+                  src={item.thumbnail_url}
+                  alt={item.product_name}
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              </div>
+              <div>
+                <p
+                  style={{
+                    margin: 0,
+                    fontFamily: fontFamily.heading,
+                    fontWeight: 600,
+                    fontSize: "16px",
+                    color: colors.foreground,
+                  }}
+                >
+                  {item.product_name}
+                </p>
+                <p
+                  style={{
+                    margin: 0,
+                    marginTop: "2px",
+                    fontFamily: fontFamily.heading,
+                    fontWeight: 400,
+                    fontSize: "14px",
+                    color: colors.mutedForeground,
+                  }}
+                >
+                  Qty: {item.qty} × {formatPrice(item.price)}
+                </p>
+                <p
+                  style={{
+                    margin: 0,
+                    marginTop: "4px",
+                    fontFamily: fontFamily.heading,
+                    fontWeight: 700,
+                    fontSize: "14px",
+                    color: colors.primary,
+                  }}
+                >
+                  Total: {formatPrice(item.price * item.qty)}
+                </p>
+              </div>
+            </div>
+          ))}
+        </Card>
+
+        <Card style={{ padding: "20px", marginTop: spacing.lg }}>
+          <p style={cardLabelStyle}>Order Status</p>
+          <div style={{ display: "flex", alignItems: "center", gap: "16px", marginTop: "16px" }}>
+            <StatusDropdown value={status} options={STATUS_OPTIONS} onChange={setStatus} />
+
+            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <StatusIcon status={status} />
+              <span
+                style={{
+                  fontFamily: fontFamily.heading,
+                  fontWeight: 500,
+                  fontSize: "14px",
+                  color: STATUS_MESSAGE_COLOR[status],
+                }}
+              >
+                {STATUS_MESSAGE[status]}
+              </span>
+            </div>
+          </div>
+        </Card>
       </div>
     </div>
   );

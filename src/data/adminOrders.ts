@@ -18,7 +18,7 @@ export const adminOrders: AdminOrder[] = [
       },
     ],
     total: 109000,
-    status: "selesai",
+    status: "completed",
     created_at: "2026-07-01",
   },
   {
@@ -38,7 +38,7 @@ export const adminOrders: AdminOrder[] = [
       },
     ],
     total: 275000,
-    status: "diproses",
+    status: "processing",
     created_at: "2026-07-05",
   },
   {
@@ -98,7 +98,7 @@ export const adminOrders: AdminOrder[] = [
       },
     ],
     total: 129000,
-    status: "diproses",
+    status: "processing",
     created_at: "2026-07-20",
   },
 ];

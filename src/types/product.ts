@@ -7,4 +7,5 @@ export interface Product {
   description: string;
   stock_qty: number;
   created_at: string;
+  category: string;
 }

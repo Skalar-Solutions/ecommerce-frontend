@@ -24,14 +24,14 @@ const STATUS_CONFIG: Record<
   },
   paid: {
     badgeLabel: "Success",
-    badgeColor: colors.success,
-    badgeBg: colors.successBg,
+    badgeColor: colors.successForeground,
+    badgeBg: colors.success,
     subtitle: (name) => `Thank you for your purchase, ${name}.`,
   },
   failed: {
     badgeLabel: "Failed",
-    badgeColor: colors.danger,
-    badgeBg: colors.dangerBg,
+    badgeColor: colors.dangerForeground,
+    badgeBg: colors.danger,
     subtitle: (name) => `Sorry ${name}, your payment could not be processed.`,
   },
 };
@@ -43,10 +43,10 @@ function OrderConfirmation() {
   if (!order) {
     return (
       <div style={{ maxWidth: "560px", margin: "0 auto", textAlign: "center" }}>
-        <h1 style={{ fontFamily: fontFamily.heading, color: colors.textPrimary }}>
+        <h1 style={{ fontFamily: fontFamily.heading, color: colors.foreground }}>
           Order Confirmation
         </h1>
-        <p style={{ color: colors.textSecondary }}>Pesanan tidak ditemukan.</p>
+        <p style={{ color: colors.mutedForeground }}>Pesanan tidak ditemukan.</p>
         <Link to="/" style={{ color: colors.primary }}>
           Kembali ke Beranda
         </Link>
@@ -101,16 +101,16 @@ function OrderConfirmation() {
         <div style={{ padding: spacing.lg }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <div>
-              <p style={{ margin: 0, fontSize: "12px", color: colors.textSecondary, letterSpacing: "0.5px" }}>
+              <p style={{ margin: 0, fontSize: "14px", color: colors.mutedForeground, letterSpacing: "0.5px" }}>
                 ORDER ID
               </p>
-              <p style={{ margin: 0, fontWeight: 700, color: colors.textPrimary }}>{order.order_id}</p>
+              <p style={{ margin: 0, fontWeight: 700, color: colors.foreground }}>{order.order_id}</p>
             </div>
             <span
               style={{
                 padding: "4px 12px",
                 borderRadius: radius.pill,
-                fontSize: "13px",
+                fontSize: "14px",
                 fontWeight: 600,
                 backgroundColor: statusInfo.badgeBg,
                 color: statusInfo.badgeColor,
@@ -133,15 +133,15 @@ function OrderConfirmation() {
                 style={{ width: "56px", height: "56px", borderRadius: radius.sm, objectFit: "cover" }}
               />
               <div style={{ flex: 1 }}>
-                <p style={{ margin: 0, fontWeight: 600, color: colors.textPrimary }}>{item.name}</p>
-                <p style={{ margin: 0, fontSize: "13px", color: colors.textSecondary }}>Qty: {item.qty}</p>
+                <p style={{ margin: 0, fontWeight: 600, color: colors.foreground }}>{item.name}</p>
+                <p style={{ margin: 0, fontSize: "14px", color: colors.mutedForeground }}>Qty: {item.qty}</p>
                 <p style={{ margin: 0, fontWeight: 700, color: colors.primary }}>{formatPrice(item.price)}</p>
               </div>
             </div>
           ))}
 
           {order.items.length > 1 && (
-            <p style={{ textAlign: "right", fontWeight: 700, color: colors.textPrimary, margin: `${spacing.sm} 0` }}>
+            <p style={{ textAlign: "right", fontWeight: 700, color: colors.foreground, margin: `${spacing.sm} 0` }}>
               Total: {formatPrice(total)}
             </p>
           )}
@@ -154,17 +154,17 @@ function OrderConfirmation() {
               marginTop: spacing.md,
             }}
           >
-            <p style={{ margin: 0, fontSize: "12px", fontWeight: 700, color: colors.textSecondary, letterSpacing: "0.5px" }}>
+            <p style={{ margin: 0, fontSize: "14px", fontWeight: 700, color: colors.mutedForeground, letterSpacing: "0.5px" }}>
               SHIPPING TO
             </p>
-            <p style={{ margin: `${spacing.xs} 0 0`, fontWeight: 600, color: colors.textPrimary }}>
+            <p style={{ margin: `${spacing.xs} 0 0`, fontWeight: 600, color: colors.foreground }}>
               {order.shipping_info.full_name}
             </p>
-            <p style={{ margin: `${spacing.xs} 0 0`, color: colors.textSecondary, fontSize: "14px" }}>
+            <p style={{ margin: `${spacing.xs} 0 0`, color: colors.mutedForeground, fontSize: "14px" }}>
               {order.shipping_info.shipping_address}, {order.shipping_info.city}{" "}
               {order.shipping_info.postal_code}
             </p>
-            <p style={{ margin: `${spacing.xs} 0 0`, color: colors.textSecondary, fontSize: "14px" }}>
+            <p style={{ margin: `${spacing.xs} 0 0`, color: colors.mutedForeground, fontSize: "14px" }}>
               {order.shipping_info.phone_number}
             </p>
           </div>

@@ -8,7 +8,9 @@ import Checkout from "../pages/Checkout/Checkout";
 import OrderConfirmation from "../pages/OrderConfirmation/OrderConfirmation";
 import CustomerLayout from "../layouts/CustomerLayout";
 import AdminLayout from "../layouts/AdminLayout";
+import AdminDashboard from "../pages/Admin/Dashboard/AdminDashboard";
 import AdminProducts from "../pages/Admin/Products/AdminProducts";
+import AdminProductForm from "../pages/Admin/Products/AdminProductForm";
 import AdminOrders from "../pages/Admin/Orders/AdminOrders";
 import RequireOwner from "../components/RequireOwner";
 import AdminOrderDetail from "../pages/Admin/Orders/AdminOrderDetail";
@@ -33,7 +35,10 @@ const router = createBrowserRouter([
       </RequireOwner>
     ),
     children: [
+      { index: true, element: <AdminDashboard /> },
       { path: "products", element: <AdminProducts /> },
+      { path: "products/new", element: <AdminProductForm /> },
+      { path: "products/:id/edit", element: <AdminProductForm /> },
       { path: "orders", element: <AdminOrders /> },
       { path: "orders/:order_id", element: <AdminOrderDetail /> },
     ],

@@ -41,7 +41,7 @@ const labelStyle: CSSProperties = {
   flexDirection: "column",
   gap: spacing.xs,
   fontWeight: 600,
-  color: colors.textPrimary,
+  color: colors.foreground,
   fontSize: "14px",
 };
 
@@ -54,7 +54,7 @@ const inputStyle: CSSProperties = {
 };
 
 function Checkout() {
-  const { items, totalPrice } = useCart();
+  const { selectedItems: items, selectedTotalPrice: totalPrice } = useCart();
   const { email } = useAuth();
 
   const [form, setForm] = useState<ShippingForm>(emptyForm);
@@ -80,17 +80,17 @@ function Checkout() {
 
   return (
     <div style={{ maxWidth: "1100px", margin: "0 auto" }}>
-      <Link to="/cart" style={{ color: colors.textSecondary, textDecoration: "none", fontSize: "14px" }}>
+      <Link to="/cart" style={{ color: colors.mutedForeground, textDecoration: "none", fontSize: "14px" }}>
         ← Back to Cart
       </Link>
 
-      <h1 style={{ fontFamily: fontFamily.heading, color: colors.textPrimary, marginTop: spacing.sm }}>
+      <h1 style={{ fontFamily: fontFamily.heading, color: colors.foreground, marginTop: spacing.sm }}>
         Checkout
       </h1>
 
       <form onSubmit={handlePayNow} style={{ display: "flex", gap: spacing.lg, flexWrap: "wrap", alignItems: "flex-start" }}>
         <div style={{ ...cardStyle, flex: "1 1 480px" }}>
-          <h2 style={{ fontFamily: fontFamily.heading, marginTop: 0, color: colors.textPrimary }}>
+          <h2 style={{ fontFamily: fontFamily.heading, marginTop: 0, color: colors.foreground }}>
             Shipping Information
           </h2>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: spacing.md }}>
@@ -156,7 +156,7 @@ function Checkout() {
         </div>
 
         <div style={{ ...cardStyle, flex: "1 1 300px", position: "sticky", top: spacing.lg }}>
-          <h2 style={{ fontFamily: fontFamily.heading, marginTop: 0, color: colors.textPrimary }}>
+          <h2 style={{ fontFamily: fontFamily.heading, marginTop: 0, color: colors.foreground }}>
             Order Summary
           </h2>
 
@@ -168,10 +168,10 @@ function Checkout() {
                 style={{ width: "48px", height: "48px", borderRadius: radius.sm, objectFit: "cover" }}
               />
               <div style={{ flex: 1 }}>
-                <p style={{ margin: 0, fontWeight: 600, fontSize: "14px", color: colors.textPrimary }}>
+                <p style={{ margin: 0, fontWeight: 600, fontSize: "14px", color: colors.foreground }}>
                   {item.name}
                 </p>
-                <p style={{ margin: 0, fontSize: "13px", color: colors.textSecondary }}>Qty: {item.qty}</p>
+                <p style={{ margin: 0, fontSize: "14px", color: colors.mutedForeground }}>Qty: {item.qty}</p>
               </div>
               <p style={{ margin: 0, fontWeight: 600, fontSize: "14px" }}>{formatPrice(item.price * item.qty)}</p>
             </div>
@@ -180,8 +180,8 @@ function Checkout() {
           <hr style={{ border: "none", borderTop: `1px solid ${colors.border}`, margin: `${spacing.md} 0` }} />
 
           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: spacing.sm }}>
-            <span style={{ color: colors.textSecondary }}>Shipping</span>
-            <span style={{ color: colors.success, fontWeight: 600 }}>Free</span>
+            <span style={{ color: colors.mutedForeground }}>Shipping</span>
+            <span style={{ color: colors.successForeground, fontWeight: 600 }}>Free</span>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, fontSize: "18px", marginBottom: spacing.md }}>
             <span>Total</span>
@@ -197,7 +197,7 @@ function Checkout() {
               fontSize: "16px",
               fontWeight: 600,
               color: "#fff",
-              backgroundColor: isFormValid ? colors.primary : colors.textSecondary,
+              backgroundColor: isFormValid ? colors.primary : colors.mutedForeground,
               border: "none",
               borderRadius: radius.sm,
               cursor: isFormValid ? "pointer" : "not-allowed",
@@ -205,7 +205,7 @@ function Checkout() {
           >
             Pay Now — {formatPrice(totalPrice)}
           </button>
-          <p style={{ textAlign: "center", color: colors.textSecondary, fontSize: "12px", marginTop: spacing.sm }}>
+          <p style={{ textAlign: "center", color: colors.mutedForeground, fontSize: "14px", marginTop: spacing.sm }}>
             Secured by Xendit • SSL Encrypted
           </p>
         </div>

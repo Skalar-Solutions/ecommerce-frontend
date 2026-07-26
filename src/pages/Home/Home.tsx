@@ -1,8 +1,10 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { useNavigate } from "react-router-dom";
+import { Search } from "lucide-react";
 
 import { filterAndSortProducts, type SortOption } from "../../data/products";
 import { colors, fontFamily, radius, spacing } from "../../styles/theme";
+import heroBanner from "../../assets/hero-banner.png";
+import ProductCard from "../../components/ProductCard";
 
 const PAGE_SIZE = 8;
 const DEBOUNCE_MS = 400;
@@ -14,14 +16,6 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "price_desc", label: "Harga Tertinggi" },
 ];
 
-function formatPrice(price: number) {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(price);
-}
-
 const controlStyle: CSSProperties = {
   padding: "10px 16px",
   borderRadius: radius.pill,
@@ -31,31 +25,38 @@ const controlStyle: CSSProperties = {
   outline: "none",
 };
 
-function Home() {
-  const navigate = useNavigate();
+const pageButtonStyle = (active: boolean): CSSProperties => ({
+  padding: "6px 12px",
+  borderRadius: "8px",
+  border: active ? `1px solid ${colors.primary}` : "1px solid transparent",
+  backgroundColor: colors.card,
+  color: active ? colors.primary : colors.paginationInactive,
+  fontFamily: fontFamily.body,
+  fontWeight: 600,
+  cursor: "pointer",
+  minWidth: "36px",
+});
 
+function Home() {
   const [searchInput, setSearchInput] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("newest");
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [appliedFilters, setAppliedFilters] = useState({
-    query: "",
-    sortBy: "newest" as SortOption,
-  });
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(searchInput), DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  if (appliedFilters.query !== debouncedQuery || appliedFilters.sortBy !== sortBy) {
-    setAppliedFilters({ query: debouncedQuery, sortBy });
-    setVisibleCount(PAGE_SIZE);
-  }
-
   const products = filterAndSortProducts(debouncedQuery, sortBy);
-  const visibleProducts = products.slice(0, visibleCount);
-  const hasMore = visibleCount < products.length;
+  const totalPages = Math.max(1, Math.ceil(products.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const pageProducts = products.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  const goToPage = (page: number) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   return (
     <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
@@ -64,27 +65,58 @@ function Home() {
           fontFamily: fontFamily.heading,
           fontSize: "32px",
           fontWeight: 700,
-          color: colors.textPrimary,
+          color: colors.foreground,
           margin: 0,
         }}
       >
         Our Products
       </h1>
-      <p style={{ color: colors.textSecondary, marginTop: spacing.sm }}>
+      <p style={{ color: colors.mutedForeground, marginTop: spacing.sm }}>
         Carefully curated, beautifully made.
       </p>
 
-      <div style={{ display: "flex", gap: spacing.md, flexWrap: "wrap", margin: `${spacing.lg} 0` }}>
+      <div style={{ position: "relative", margin: `${spacing.lg} 0` }}>
+        <Search
+          size={16}
+          color={colors.inputForeground}
+          style={{
+            position: "absolute",
+            left: "16px",
+            top: "50%",
+            transform: "translateY(-50%)",
+            pointerEvents: "none",
+          }}
+        />
         <input
           type="text"
-          placeholder="Cari produk..."
+          placeholder="Search products..."
           value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          style={{ ...controlStyle, flex: 1, minWidth: "240px" }}
+          onChange={(e) => {
+            setSearchInput(e.target.value);
+            setCurrentPage(1);
+          }}
+          style={{ ...controlStyle, width: "100%", paddingLeft: "44px" }}
         />
+      </div>
+
+      <img
+        src={heroBanner}
+        alt="SatuKlik — Belanja Mudah, Hidup Lebih Praktis"
+        style={{
+          width: "100%",
+          borderRadius: radius.md,
+          display: "block",
+          marginBottom: spacing.xl,
+        }}
+      />
+
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: spacing.md }}>
         <select
           value={sortBy}
-          onChange={(e) => setSortBy(e.target.value as SortOption)}
+          onChange={(e) => {
+            setSortBy(e.target.value as SortOption);
+            setCurrentPage(1);
+          }}
           style={{ ...controlStyle, cursor: "pointer" }}
         >
           {SORT_OPTIONS.map((option) => (
@@ -96,68 +128,55 @@ function Home() {
       </div>
 
       {products.length === 0 ? (
-        <p style={{ color: colors.textSecondary }}>Produk tidak ditemukan.</p>
+        <p style={{ color: colors.mutedForeground }}>Produk tidak ditemukan.</p>
       ) : (
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
+            gridTemplateColumns: "repeat(4, 1fr)",
             gap: spacing.lg,
           }}
         >
-          {visibleProducts.map((product) => (
-            <div
-              key={product.product_id}
-              onClick={() => navigate(`/product/${product.product_id}`)}
-              style={{
-                cursor: "pointer",
-                backgroundColor: colors.card,
-                border: `1px solid ${colors.border}`,
-                borderRadius: radius.md,
-                overflow: "hidden",
-                boxShadow: "0 1px 3px rgba(0, 0, 0, 0.06)",
-              }}
-            >
-              <img
-                src={product.thumbnail_url}
-                alt={product.name}
-                style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover" }}
-              />
-              <div style={{ padding: spacing.md }}>
-                <p style={{ margin: 0, fontWeight: 600, color: colors.textPrimary }}>
-                  {product.name}
-                </p>
-                <p
-                  style={{
-                    margin: `${spacing.sm} 0 0`,
-                    fontWeight: 700,
-                    color: colors.primary,
-                    fontSize: "18px",
-                  }}
-                >
-                  {formatPrice(product.price)}
-                </p>
-              </div>
-            </div>
+          {pageProducts.map((product) => (
+            <ProductCard key={product.product_id} product={product} />
           ))}
         </div>
       )}
 
-      {hasMore && (
-        <div style={{ textAlign: "center", marginTop: spacing.xl }}>
+      {totalPages > 1 && (
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            gap: spacing.xs,
+            marginTop: spacing.xl,
+          }}
+        >
           <button
-            onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+            onClick={() => goToPage(safePage - 1)}
+            disabled={safePage <= 1}
             style={{
-              padding: "10px 24px",
-              borderRadius: radius.sm,
-              border: `1px solid ${colors.primary}`,
-              backgroundColor: colors.card,
-              color: colors.primary,
-              fontWeight: 600,
-              cursor: "pointer",
+              ...pageButtonStyle(false),
+              color: safePage <= 1 ? colors.paginationDisabled : colors.paginationInactive,
             }}
           >
-            Muat Lebih Banyak
+            ‹ Previous
+          </button>
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+            <button key={page} onClick={() => goToPage(page)} style={pageButtonStyle(page === safePage)}>
+              {page}
+            </button>
+          ))}
+          <button
+            onClick={() => goToPage(safePage + 1)}
+            disabled={safePage >= totalPages}
+            style={{
+              ...pageButtonStyle(false),
+              color: safePage >= totalPages ? colors.paginationDisabled : "#000000",
+              fontWeight: 700,
+            }}
+          >
+            Next ›
           </button>
         </div>
       )}
