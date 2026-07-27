@@ -11,7 +11,7 @@ import {
   ResponsiveContainer,
   LabelList,
   Tooltip,
-  type TooltipProps,
+  type TooltipContentProps,
 } from "recharts";
 
 import { useProducts } from "../../../context/useProducts";
@@ -20,6 +20,7 @@ import type { FulfillmentStatus } from "../../../types/adminOrder";
 import { colors, fontFamily, radius, spacing } from "../../../styles/theme";
 import Card from "../../../components/Card";
 import Badge from "../../../components/Badge";
+import emptyStateIllustration from "../../../assets/empty-state-illustration.svg";
 
 const revenueData = [
   { month: "Jan", value: 186 },
@@ -79,7 +80,7 @@ function formatRevenue(value: number) {
   }).format(value * 1000);
 }
 
-function RevenueTooltip({ active, payload, label }: TooltipProps<number, string>) {
+function RevenueTooltip({ active, payload, label }: TooltipContentProps) {
   if (!active || !payload || !payload.length) return null;
 
   return (
@@ -121,7 +122,7 @@ function RevenueTooltip({ active, payload, label }: TooltipProps<number, string>
   );
 }
 
-function OrdersCustomersTooltip({ active, payload, label }: TooltipProps<number, string>) {
+function OrdersCustomersTooltip({ active, payload, label }: TooltipContentProps) {
   if (!active || !payload || !payload.length) return null;
 
   const rows = [
@@ -274,7 +275,7 @@ function AdminDashboard() {
                     padding={{ left: 16, right: 16 }}
                     tick={{ fontFamily: fontFamily.body, fontSize: 12, fill: "#737373" }}
                   />
-                  <Tooltip content={<RevenueTooltip />} cursor={false} />
+                  <Tooltip content={RevenueTooltip} cursor={false} />
                   <Line
                     type="monotone"
                     dataKey="value"
@@ -336,7 +337,7 @@ function AdminDashboard() {
                     tickLine={false}
                     tick={{ fontFamily: fontFamily.body, fontSize: 12, fill: "#737373" }}
                   />
-                  <Tooltip content={<OrdersCustomersTooltip />} cursor={{ fill: "transparent" }} />
+                  <Tooltip content={OrdersCustomersTooltip} cursor={{ fill: "transparent" }} />
                   <Bar dataKey="orders" fill={colors.primary} radius={[4, 4, 0, 0]} />
                   <Bar dataKey="customers" fill={colors.primaryLightActive} radius={[4, 4, 0, 0]} />
                 </BarChart>
@@ -600,44 +601,80 @@ function AdminDashboard() {
               </tr>
             </thead>
             <tbody>
-              {recentOrders.map((order) => {
-                const productLabel =
-                  order.items.length > 1
-                    ? `${order.items[0].product_name} +${order.items.length - 1} lainnya`
-                    : order.items[0]?.product_name;
+              {recentOrders.length === 0 ? (
+                <tr>
+                  <td colSpan={5} style={{ padding: "40px 24px" }}>
+                    <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                      <img src={emptyStateIllustration} alt="" style={{ width: "217px", height: "217px" }} />
+                      <h2
+                        style={{
+                          margin: 0,
+                          marginTop: "8px",
+                          fontFamily: fontFamily.heading,
+                          fontWeight: 700,
+                          fontSize: "25px",
+                          color: colors.primary,
+                        }}
+                      >
+                        No Orders Yet
+                      </h2>
+                      <p
+                        style={{
+                          margin: 0,
+                          marginTop: "8px",
+                          maxWidth: "614px",
+                          textAlign: "center",
+                          fontFamily: fontFamily.heading,
+                          fontWeight: 400,
+                          fontSize: "18px",
+                          color: colors.mutedForeground,
+                        }}
+                      >
+                        Orders will appear here once customers start placing them.
+                      </p>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                recentOrders.map((order) => {
+                  const productLabel =
+                    order.items.length > 1
+                      ? `${order.items[0].product_name} +${order.items.length - 1} lainnya`
+                      : order.items[0]?.product_name;
 
-                return (
-                  <tr key={order.order_id}>
-                    <td style={{ padding: "16px 24px", borderTop: `1.27px solid ${colors.border}`, fontFamily: "'Consolas', monospace", fontSize: "14px", color: colors.primary }}>
-                      {order.order_id}
-                    </td>
-                    <td style={{ padding: "16px 24px", borderTop: `1.27px solid ${colors.border}`, fontFamily: fontFamily.heading, fontWeight: 400, fontSize: "14px", color: colors.foreground }}>
-                      {order.customer_name}
-                    </td>
-                    <td
-                      style={{
-                        padding: "16px 24px",
-                        borderTop: `1.27px solid ${colors.border}`,
-                        fontFamily: fontFamily.heading,
-                        fontWeight: 400,
-                        fontSize: "14px",
-                        color: colors.iconDefault,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {productLabel}
-                    </td>
-                    <td style={{ padding: "16px 24px", borderTop: `1.27px solid ${colors.border}`, fontFamily: fontFamily.heading, fontWeight: 600, fontSize: "14px", color: colors.foreground }}>
-                      {formatPrice(order.total)}
-                    </td>
-                    <td style={{ padding: "16px 24px", borderTop: `1.27px solid ${colors.border}` }}>
-                      <Badge variant={STATUS_BADGE_VARIANT[order.status]}>{STATUS_LABEL[order.status]}</Badge>
-                    </td>
-                  </tr>
-                );
-              })}
+                  return (
+                    <tr key={order.order_id}>
+                      <td style={{ padding: "16px 24px", borderTop: `1.27px solid ${colors.border}`, fontFamily: "'Consolas', monospace", fontSize: "14px", color: colors.primary }}>
+                        {order.order_id}
+                      </td>
+                      <td style={{ padding: "16px 24px", borderTop: `1.27px solid ${colors.border}`, fontFamily: fontFamily.heading, fontWeight: 400, fontSize: "14px", color: colors.foreground }}>
+                        {order.customer_name}
+                      </td>
+                      <td
+                        style={{
+                          padding: "16px 24px",
+                          borderTop: `1.27px solid ${colors.border}`,
+                          fontFamily: fontFamily.heading,
+                          fontWeight: 400,
+                          fontSize: "14px",
+                          color: colors.iconDefault,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {productLabel}
+                      </td>
+                      <td style={{ padding: "16px 24px", borderTop: `1.27px solid ${colors.border}`, fontFamily: fontFamily.heading, fontWeight: 600, fontSize: "14px", color: colors.foreground }}>
+                        {formatPrice(order.total)}
+                      </td>
+                      <td style={{ padding: "16px 24px", borderTop: `1.27px solid ${colors.border}` }}>
+                        <Badge variant={STATUS_BADGE_VARIANT[order.status]}>{STATUS_LABEL[order.status]}</Badge>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </Card>

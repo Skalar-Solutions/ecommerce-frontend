@@ -1,9 +1,10 @@
-import { useState, type ChangeEvent, type CSSProperties, type FormEvent } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { useEffect, useState, type ChangeEvent, type CSSProperties, type FormEvent } from "react";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 
 import { useCart } from "../../context/useCart";
 import { useAuth } from "../../context/useAuth";
 import { colors, fontFamily, radius, spacing } from "../../styles/theme";
+import { formatPrice } from "../../domain/pricing/formatPrice";
 
 interface ShippingForm {
   full_name: string;
@@ -20,14 +21,6 @@ const emptyForm: ShippingForm = {
   city: "",
   postal_code: "",
 };
-
-function formatPrice(price: number) {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(price);
-}
 
 const cardStyle: CSSProperties = {
   backgroundColor: colors.card,
@@ -55,12 +48,27 @@ const inputStyle: CSSProperties = {
 
 function Checkout() {
   const { selectedItems: items, selectedTotalPrice: totalPrice } = useCart();
-  const { email } = useAuth();
+  const { email, isLoggedIn, isLoading } = useAuth();
+  const navigate = useNavigate();
 
   const [form, setForm] = useState<ShippingForm>(emptyForm);
 
+  useEffect(() => {
+    if (!isLoading && !isLoggedIn) {
+      navigate("/login", { state: { redirectTo: "/checkout" }, replace: true });
+    }
+  }, [isLoading, isLoggedIn, navigate]);
+
   if (items.length === 0) {
     return <Navigate to="/cart" replace />;
+  }
+
+  if (isLoading || !isLoggedIn) {
+    return (
+      <p style={{ textAlign: "center", color: colors.mutedForeground, padding: spacing.xl }}>
+        Checking your session…
+      </p>
+    );
   }
 
   const isFormValid = Object.values(form).every((value) => value.trim() !== "");
@@ -72,7 +80,7 @@ function Checkout() {
 
   const handlePayNow = (e: FormEvent) => {
     e.preventDefault();
-    console.log("checkout payload (belum wired ke BE)", {
+    console.log("checkout payload (belum wired ke create-invoice API)", {
       items: items.map((item) => ({ product_id: item.product_id, qty: item.qty })),
       shipping: form,
     });

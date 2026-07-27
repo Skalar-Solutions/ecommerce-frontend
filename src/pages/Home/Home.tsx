@@ -4,6 +4,7 @@ import { Search } from "lucide-react";
 import { filterAndSortProducts, type SortOption } from "../../data/products";
 import { colors, fontFamily, radius, spacing } from "../../styles/theme";
 import heroBanner from "../../assets/hero-banner.png";
+import emptyStateIllustration from "../../assets/empty-state-illustration.svg";
 import ProductCard from "../../components/ProductCard";
 
 const PAGE_SIZE = 8;
@@ -128,7 +129,46 @@ function Home() {
       </div>
 
       {products.length === 0 ? (
-        <p style={{ color: colors.mutedForeground }}>Produk tidak ditemukan.</p>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            textAlign: "center",
+            padding: `${spacing.xl} 0`,
+          }}
+        >
+          <img
+            src={emptyStateIllustration}
+            alt=""
+            style={{ width: "217px", height: "217px" }}
+          />
+          <h2
+            style={{
+              margin: 0,
+              marginTop: spacing.sm,
+              fontFamily: fontFamily.heading,
+              fontWeight: 700,
+              fontSize: "25px",
+              color: colors.primary,
+            }}
+          >
+            No Products Yet
+          </h2>
+          <p
+            style={{
+              margin: 0,
+              marginTop: spacing.sm,
+              maxWidth: "480px",
+              fontFamily: fontFamily.heading,
+              fontWeight: 400,
+              fontSize: "18px",
+              color: colors.mutedForeground,
+            }}
+          >
+            We're working on it. Check back soon for new products.
+          </p>
+        </div>
       ) : (
         <div
           style={{

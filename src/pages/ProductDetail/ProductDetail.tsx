@@ -82,21 +82,6 @@ function ProductDetail() {
               objectFit: "cover",
             }}
           />
-          <div style={{ display: "flex", gap: spacing.sm, marginTop: spacing.sm }}>
-            {product.images.map((src) => (
-              <img
-                key={src}
-                src={src}
-                alt={product.name}
-                style={{
-                  width: "64px",
-                  height: "64px",
-                  borderRadius: radius.sm,
-                  objectFit: "cover",
-                }}
-              />
-            ))}
-          </div>
         </div>
 
         <div style={{ flex: "1 1 360px" }}>
