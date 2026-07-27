@@ -7,6 +7,7 @@ import type { AdminOrder, FulfillmentStatus } from "../../../types/adminOrder";
 import { colors, fontFamily, radius, spacing } from "../../../styles/theme";
 import Pagination from "../../../components/Pagination";
 import StatusDropdown, { type StatusDropdownOption } from "../../../components/StatusDropdown";
+import emptyStateIllustration from "../../../assets/empty-state-illustration.svg";
 
 const PAGE_SIZE = 6;
 
@@ -16,13 +17,23 @@ const STATUS_OPTIONS: StatusDropdownOption<FulfillmentStatus>[] = [
   { value: "completed", label: "Completed", backgroundColor: colors.success, color: colors.successForeground },
 ];
 
-type SortOption = "newest" | "oldest" | "total_desc" | "total_asc";
+type SortOption =
+  | "none"
+  | "name_asc"
+  | "name_desc"
+  | "total_asc"
+  | "total_desc"
+  | "date_asc"
+  | "date_desc";
 
 const SORT_OPTIONS: { value: SortOption; label: string }[] = [
-  { value: "newest", label: "Newest" },
-  { value: "oldest", label: "Oldest" },
-  { value: "total_desc", label: "Total high-low" },
+  { value: "none", label: "None" },
+  { value: "name_asc", label: "Name a-z" },
+  { value: "name_desc", label: "Name z-a" },
   { value: "total_asc", label: "Total low-high" },
+  { value: "total_desc", label: "Total high-low" },
+  { value: "date_asc", label: "Date early-late" },
+  { value: "date_desc", label: "Date late-early" },
 ];
 
 function formatPrice(price: number) {
@@ -81,7 +92,7 @@ const toolbarFieldBase: CSSProperties = {
 function AdminOrders() {
   const [orders, setOrders] = useState<AdminOrder[]>(initialOrders);
   const [searchQuery, setSearchQuery] = useState("");
-  const [sortBy, setSortBy] = useState<SortOption>("newest");
+  const [sortBy, setSortBy] = useState<SortOption>("none");
   const [isSortOpen, setIsSortOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -102,14 +113,20 @@ function AdminOrders() {
     })
     .sort((a, b) => {
       switch (sortBy) {
-        case "oldest":
-          return a.created_at.localeCompare(b.created_at);
-        case "total_desc":
-          return b.total - a.total;
+        case "name_asc":
+          return a.customer_name.localeCompare(b.customer_name);
+        case "name_desc":
+          return b.customer_name.localeCompare(a.customer_name);
         case "total_asc":
           return a.total - b.total;
-        default:
+        case "total_desc":
+          return b.total - a.total;
+        case "date_asc":
+          return a.created_at.localeCompare(b.created_at);
+        case "date_desc":
           return b.created_at.localeCompare(a.created_at);
+        default:
+          return 0;
       }
     });
 
@@ -246,69 +263,105 @@ function AdminOrders() {
             </tr>
           </thead>
           <tbody>
-            {pageOrders.map((order) => {
-              const productLabel =
-                order.items.length > 1
-                  ? `${order.items[0].product_name} +${order.items.length - 1} lainnya`
-                  : order.items[0]?.product_name;
-
-              return (
-                <tr key={order.order_id}>
-                  <td style={{ ...tdStyle, fontFamily: "'Consolas', monospace", color: colors.primary }}>
-                    {order.order_id}
-                  </td>
-                  <td style={{ ...tdStyle, fontWeight: 400, color: colors.foreground }}>
-                    {order.customer_name}
-                  </td>
-                  <td
-                    style={{
-                      ...tdStyle,
-                      fontWeight: 400,
-                      color: colors.iconDefault,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {productLabel}
-                  </td>
-                  <td style={{ ...tdStyle, fontWeight: 600, color: colors.foreground }}>
-                    {formatPrice(order.total)}
-                  </td>
-                  <td style={{ ...tdStyle, fontWeight: 400, color: colors.mutedForeground }}>
-                    {formatDate(order.created_at)}
-                  </td>
-                  <td style={tdStyle}>
-                    <StatusDropdown
-                      value={order.status}
-                      options={STATUS_OPTIONS}
-                      onChange={(status) => handleStatusChange(order.order_id, status)}
-                      align="right"
-                    />
-                  </td>
-                  <td style={tdStyle}>
-                    <Link
-                      to={`/admin/orders/${order.order_id}`}
+            {pageOrders.length === 0 ? (
+              <tr>
+                <td colSpan={7} style={{ padding: "64px 24px" }}>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                    <img src={emptyStateIllustration} alt="" style={{ width: "217px", height: "217px" }} />
+                    <h2
                       style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "6px",
-                        padding: "6px 12px",
-                        borderRadius: radius.md,
-                        color: colors.iconDefault,
+                        margin: 0,
+                        marginTop: "8px",
                         fontFamily: fontFamily.heading,
-                        fontWeight: 600,
-                        fontSize: "14px",
-                        textDecoration: "none",
+                        fontWeight: 700,
+                        fontSize: "25px",
+                        color: colors.primary,
                       }}
                     >
-                      <Eye size={13} color={colors.iconDefault} strokeWidth={1.083} />
-                      View
-                    </Link>
-                  </td>
-                </tr>
-              );
-            })}
+                      No Orders Yet
+                    </h2>
+                    <p
+                      style={{
+                        margin: 0,
+                        marginTop: "8px",
+                        maxWidth: "614px",
+                        textAlign: "center",
+                        fontFamily: fontFamily.heading,
+                        fontWeight: 400,
+                        fontSize: "18px",
+                        color: colors.mutedForeground,
+                      }}
+                    >
+                      Orders will appear here once customers start placing them.
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              pageOrders.map((order) => {
+                const productLabel =
+                  order.items.length > 1
+                    ? `${order.items[0].product_name} +${order.items.length - 1} lainnya`
+                    : order.items[0]?.product_name;
+
+                return (
+                  <tr key={order.order_id}>
+                    <td style={{ ...tdStyle, fontFamily: "'Consolas', monospace", color: colors.primary }}>
+                      {order.order_id}
+                    </td>
+                    <td style={{ ...tdStyle, fontWeight: 400, color: colors.foreground }}>
+                      {order.customer_name}
+                    </td>
+                    <td
+                      style={{
+                        ...tdStyle,
+                        fontWeight: 400,
+                        color: colors.iconDefault,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {productLabel}
+                    </td>
+                    <td style={{ ...tdStyle, fontWeight: 600, color: colors.foreground }}>
+                      {formatPrice(order.total)}
+                    </td>
+                    <td style={{ ...tdStyle, fontWeight: 400, color: colors.mutedForeground }}>
+                      {formatDate(order.created_at)}
+                    </td>
+                    <td style={tdStyle}>
+                      <StatusDropdown
+                        value={order.status}
+                        options={STATUS_OPTIONS}
+                        onChange={(status) => handleStatusChange(order.order_id, status)}
+                        align="right"
+                      />
+                    </td>
+                    <td style={tdStyle}>
+                      <Link
+                        to={`/admin/orders/${order.order_id}`}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "6px",
+                          padding: "6px 12px",
+                          borderRadius: radius.md,
+                          color: colors.iconDefault,
+                          fontFamily: fontFamily.heading,
+                          fontWeight: 600,
+                          fontSize: "14px",
+                          textDecoration: "none",
+                        }}
+                      >
+                        <Eye size={13} color={colors.iconDefault} strokeWidth={1.083} />
+                        View
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>

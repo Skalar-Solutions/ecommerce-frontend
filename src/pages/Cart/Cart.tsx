@@ -8,14 +8,7 @@ import { useAuth } from "../../context/useAuth";
 import { colors, fontFamily, radius, spacing } from "../../styles/theme";
 import emptyStateIllustration from "../../assets/empty-state-illustration.svg";
 import QuantityStepper from "../../components/QuantityStepper";
-
-function formatPrice(price: number) {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(price);
-}
+import { formatPrice } from "../../domain/pricing/formatPrice";
 
 const cardStyle = (selected: boolean): CSSProperties => ({
   backgroundColor: colors.card,
