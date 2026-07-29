@@ -2,8 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ShieldCheck, ShoppingBag } from "lucide-react";
 
-import { getProductById, products } from "../../data/products";
-import ProductCard from "../../components/ProductCard";
+import { getProduct, type ProductDetailResponse } from "../../lib/api";
 import Badge from "../../components/Badge";
 import QuantityStepper from "../../components/QuantityStepper";
 import { useCart } from "../../context/useCart";
@@ -27,11 +26,39 @@ const badgeBase: CSSProperties = {
 
 function ProductDetail() {
   const { id } = useParams<{ id: string }>();
-  const product = id ? getProductById(id) : undefined;
   const { addItem } = useCart();
 
+  const [product, setProduct] = useState<ProductDetailResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedQty, setSelectedQty] = useState(1);
   const [showAddedToast, setShowAddedToast] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching data on id change, this IS the external sync
+    setIsLoading(true);
+    setLoadError(null);
+
+    getProduct(id)
+      .then((data) => {
+        if (!cancelled) {
+          setProduct(data);
+          setSelectedQty(1);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError("Produk tidak ditemukan.");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
   useEffect(() => {
     if (!showAddedToast) return;
@@ -39,21 +66,29 @@ function ProductDetail() {
     return () => clearTimeout(timer);
   }, [showAddedToast]);
 
-  if (!product) {
-    return <h1>Produk tidak ditemukan</h1>;
+  if (isLoading) {
+    return (
+      <p style={{ textAlign: "center", color: colors.mutedForeground, padding: spacing.xl }}>
+        Memuat produk...
+      </p>
+    );
+  }
+
+  if (loadError || !product) {
+    return (
+      <p style={{ textAlign: "center", color: colors.dangerForeground, padding: spacing.xl }}>
+        {loadError ?? "Produk tidak ditemukan."}
+      </p>
+    );
   }
 
   const isOutOfStock = product.stock_qty === 0;
-
-  const relatedProducts = products
-    .filter((p) => p.category === product.category && p.product_id !== product.product_id)
-    .slice(0, 4);
 
   const handleAddToCart = () => {
     addItem({
       product_id: product.product_id,
       name: product.name,
-      thumbnail_url: product.thumbnail_url,
+      thumbnail_url: product.images[0] ?? "",
       price: product.price,
       qty: selectedQty,
     });
@@ -82,28 +117,10 @@ function ProductDetail() {
               objectFit: "cover",
             }}
           />
-          <div style={{ display: "flex", gap: spacing.sm, marginTop: spacing.sm }}>
-            {product.images.map((src) => (
-              <img
-                key={src}
-                src={src}
-                alt={product.name}
-                style={{
-                  width: "64px",
-                  height: "64px",
-                  borderRadius: radius.sm,
-                  objectFit: "cover",
-                }}
-              />
-            ))}
-          </div>
         </div>
 
         <div style={{ flex: "1 1 360px" }}>
           <div style={{ display: "flex", gap: spacing.sm }}>
-            <span style={{ ...badgeBase, backgroundColor: colors.muted, color: colors.mutedForeground }}>
-              {product.category}
-            </span>
             {isOutOfStock ? (
               <Badge variant="danger" style={badgeBase}>
                 Out of Stock
@@ -211,33 +228,6 @@ function ProductDetail() {
           </div>
         </div>
       </div>
-
-      {relatedProducts.length > 0 && (
-        <div style={{ marginTop: "64px" }}>
-          <h2
-            style={{
-              fontFamily: fontFamily.heading,
-              fontSize: "24px",
-              fontWeight: 700,
-              color: colors.foreground,
-            }}
-          >
-            Related Products
-          </h2>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(4, 1fr)",
-              gap: spacing.lg,
-              marginTop: spacing.lg,
-            }}
-          >
-            {relatedProducts.map((p) => (
-              <ProductCard key={p.product_id} product={p} />
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

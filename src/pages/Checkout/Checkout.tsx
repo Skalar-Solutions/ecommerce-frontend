@@ -1,9 +1,11 @@
-import { useState, type ChangeEvent, type CSSProperties, type FormEvent } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { useEffect, useState, type ChangeEvent, type CSSProperties, type FormEvent } from "react";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 
 import { useCart } from "../../context/useCart";
 import { useAuth } from "../../context/useAuth";
 import { colors, fontFamily, radius, spacing } from "../../styles/theme";
+import { formatPrice } from "../../domain/pricing/formatPrice";
+import { ApiError, createOrder, type CreateOrderResponse } from "../../lib/api";
 
 interface ShippingForm {
   full_name: string;
@@ -20,14 +22,6 @@ const emptyForm: ShippingForm = {
   city: "",
   postal_code: "",
 };
-
-function formatPrice(price: number) {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(price);
-}
 
 const cardStyle: CSSProperties = {
   backgroundColor: colors.card,
@@ -55,12 +49,30 @@ const inputStyle: CSSProperties = {
 
 function Checkout() {
   const { selectedItems: items, selectedTotalPrice: totalPrice } = useCart();
-  const { email } = useAuth();
+  const { email, isLoggedIn, isLoading } = useAuth();
+  const navigate = useNavigate();
 
   const [form, setForm] = useState<ShippingForm>(emptyForm);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [orderResult, setOrderResult] = useState<CreateOrderResponse | null>(null);
+
+  useEffect(() => {
+    if (!isLoading && !isLoggedIn) {
+      navigate("/login", { state: { redirectTo: "/checkout" }, replace: true });
+    }
+  }, [isLoading, isLoggedIn, navigate]);
 
   if (items.length === 0) {
     return <Navigate to="/cart" replace />;
+  }
+
+  if (isLoading || !isLoggedIn) {
+    return (
+      <p style={{ textAlign: "center", color: colors.mutedForeground, padding: spacing.xl }}>
+        Checking your session…
+      </p>
+    );
   }
 
   const isFormValid = Object.values(form).every((value) => value.trim() !== "");
@@ -70,12 +82,33 @@ function Checkout() {
       setForm((prev) => ({ ...prev, [field]: e.target.value }));
     };
 
-  const handlePayNow = (e: FormEvent) => {
+  const handlePayNow = async (e: FormEvent) => {
     e.preventDefault();
-    console.log("checkout payload (belum wired ke BE)", {
-      items: items.map((item) => ({ product_id: item.product_id, qty: item.qty })),
-      shipping: form,
-    });
+    setSubmitError(null);
+    setIsSubmitting(true);
+    try {
+      const result = await createOrder({
+        items: items.map((item) => ({ product_id: item.product_id, qty: item.qty })),
+        full_name: form.full_name,
+        phone_number: form.phone_number,
+        shipping_address: form.shipping_address,
+        city: form.city,
+        postal_code: form.postal_code,
+      });
+      setOrderResult(result);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        setSubmitError("Stok salah satu produk berubah sejak ditambahkan ke keranjang. Silakan periksa kembali keranjang Anda.");
+      } else if (error instanceof ApiError && error.status === 404) {
+        setSubmitError("Salah satu produk di keranjang Anda sudah tidak tersedia.");
+      } else if (error instanceof ApiError) {
+        setSubmitError(error.message);
+      } else {
+        setSubmitError("Terjadi kesalahan saat memproses pesanan. Silakan coba lagi.");
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -188,23 +221,55 @@ function Checkout() {
             <span style={{ color: colors.primary }}>{formatPrice(totalPrice)}</span>
           </div>
 
-          <button
-            type="submit"
-            disabled={!isFormValid}
-            style={{
-              width: "100%",
-              padding: "14px",
-              fontSize: "16px",
-              fontWeight: 600,
-              color: "#fff",
-              backgroundColor: isFormValid ? colors.primary : colors.mutedForeground,
-              border: "none",
-              borderRadius: radius.sm,
-              cursor: isFormValid ? "pointer" : "not-allowed",
-            }}
-          >
-            Pay Now — {formatPrice(totalPrice)}
-          </button>
+          {submitError && (
+            <p
+              style={{
+                margin: 0,
+                marginBottom: spacing.sm,
+                padding: spacing.sm,
+                backgroundColor: "#FEF2F2",
+                color: colors.dangerForeground,
+                borderRadius: radius.sm,
+                fontSize: "14px",
+              }}
+            >
+              {submitError}
+            </p>
+          )}
+
+          {orderResult ? (
+            <p
+              style={{
+                margin: 0,
+                padding: spacing.sm,
+                backgroundColor: colors.accent,
+                color: colors.primary,
+                borderRadius: radius.sm,
+                fontSize: "14px",
+                fontWeight: 600,
+              }}
+            >
+              Order dibuat: {orderResult.order_id}. Invoice URL: {orderResult.invoice_url}
+            </p>
+          ) : (
+            <button
+              type="submit"
+              disabled={!isFormValid || isSubmitting}
+              style={{
+                width: "100%",
+                padding: "14px",
+                fontSize: "16px",
+                fontWeight: 600,
+                color: "#fff",
+                backgroundColor: isFormValid && !isSubmitting ? colors.primary : colors.mutedForeground,
+                border: "none",
+                borderRadius: radius.sm,
+                cursor: isFormValid && !isSubmitting ? "pointer" : "not-allowed",
+              }}
+            >
+              {isSubmitting ? "Memproses..." : `Pay Now — ${formatPrice(totalPrice)}`}
+            </button>
+          )}
           <p style={{ textAlign: "center", color: colors.mutedForeground, fontSize: "14px", marginTop: spacing.sm }}>
             Secured by Xendit • SSL Encrypted
           </p>
