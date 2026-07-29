@@ -5,7 +5,7 @@ import { useCart } from "../../context/useCart";
 import { useAuth } from "../../context/useAuth";
 import { colors, fontFamily, radius, spacing } from "../../styles/theme";
 import { formatPrice } from "../../domain/pricing/formatPrice";
-import { ApiError, createOrder, type CreateOrderResponse } from "../../lib/api";
+import { ApiError, createOrder } from "../../lib/api";
 
 interface ShippingForm {
   full_name: string;
@@ -48,14 +48,13 @@ const inputStyle: CSSProperties = {
 };
 
 function Checkout() {
-  const { selectedItems: items, selectedTotalPrice: totalPrice } = useCart();
+  const { selectedItems: items, selectedTotalPrice: totalPrice, clearCart } = useCart();
   const { email, isLoggedIn, isLoading } = useAuth();
   const navigate = useNavigate();
 
   const [form, setForm] = useState<ShippingForm>(emptyForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [orderResult, setOrderResult] = useState<CreateOrderResponse | null>(null);
 
   useEffect(() => {
     if (!isLoading && !isLoggedIn) {
@@ -95,7 +94,8 @@ function Checkout() {
         city: form.city,
         postal_code: form.postal_code,
       });
-      setOrderResult(result);
+      clearCart();
+      window.location.assign(result.invoice_url);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setSubmitError("Stok salah satu produk berubah sejak ditambahkan ke keranjang. Silakan periksa kembali keranjang Anda.");
@@ -237,39 +237,23 @@ function Checkout() {
             </p>
           )}
 
-          {orderResult ? (
-            <p
-              style={{
-                margin: 0,
-                padding: spacing.sm,
-                backgroundColor: colors.accent,
-                color: colors.primary,
-                borderRadius: radius.sm,
-                fontSize: "14px",
-                fontWeight: 600,
-              }}
-            >
-              Order dibuat: {orderResult.order_id}. Invoice URL: {orderResult.invoice_url}
-            </p>
-          ) : (
-            <button
-              type="submit"
-              disabled={!isFormValid || isSubmitting}
-              style={{
-                width: "100%",
-                padding: "14px",
-                fontSize: "16px",
-                fontWeight: 600,
-                color: "#fff",
-                backgroundColor: isFormValid && !isSubmitting ? colors.primary : colors.mutedForeground,
-                border: "none",
-                borderRadius: radius.sm,
-                cursor: isFormValid && !isSubmitting ? "pointer" : "not-allowed",
-              }}
-            >
-              {isSubmitting ? "Memproses..." : `Pay Now — ${formatPrice(totalPrice)}`}
-            </button>
-          )}
+          <button
+            type="submit"
+            disabled={!isFormValid || isSubmitting}
+            style={{
+              width: "100%",
+              padding: "14px",
+              fontSize: "16px",
+              fontWeight: 600,
+              color: "#fff",
+              backgroundColor: isFormValid && !isSubmitting ? colors.primary : colors.mutedForeground,
+              border: "none",
+              borderRadius: radius.sm,
+              cursor: isFormValid && !isSubmitting ? "pointer" : "not-allowed",
+            }}
+          >
+            {isSubmitting ? "Membuka pembayaran..." : `Pay Now — ${formatPrice(totalPrice)}`}
+          </button>
           <p style={{ textAlign: "center", color: colors.mutedForeground, fontSize: "14px", marginTop: spacing.sm }}>
             Secured by Xendit • SSL Encrypted
           </p>

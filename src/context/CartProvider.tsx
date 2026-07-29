@@ -42,6 +42,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setSelectedIds((prev) => prev.filter((id) => id !== productId));
   };
 
+  const clearCart = () => {
+    setItems([]);
+    setSelectedIds([]);
+  };
+
   const toggleSelected = (productId: string) => {
     setSelectedIds((prev) =>
       prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
@@ -67,6 +72,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         addItem,
         updateQty,
         removeItem,
+        clearCart,
         toggleSelected,
         toggleSelectAll,
         totalCount,
