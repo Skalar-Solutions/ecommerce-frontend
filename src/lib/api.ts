@@ -120,3 +120,48 @@ export async function getProduct(id: string): Promise<ProductDetailResponse> {
   }
   return res.json();
 }
+
+export interface OrderItem {
+  name: string;
+  price: number;
+  qty: number;
+  subtotal: number;
+}
+
+export interface ShippingInfo {
+  email: string;
+  full_name: string;
+  phone_number: string;
+  shipping_address: string;
+  city: string;
+  postal_code: string;
+}
+
+export type PaymentStatus = "pending" | "paid" | "failed";
+
+export interface GetOrderResponse {
+  order_id: string;
+  payment_status: PaymentStatus;
+  order_summary: {
+    items: OrderItem[];
+    shipping_info: ShippingInfo;
+  };
+}
+
+export async function getOrder(orderId: string): Promise<GetOrderResponse> {
+  const res = await fetch(`${API_BASE_URL}/orders/${orderId}`, {
+    credentials: "include",
+  });
+
+  if (res.status === 404) {
+    throw new ApiError(404, "Pesanan tidak ditemukan");
+  }
+  if (res.status === 403) {
+    throw new ApiError(403, "Anda tidak memiliki akses ke pesanan ini");
+  }
+  if (!res.ok) {
+    throw new ApiError(res.status, `Failed to fetch order (status ${res.status})`);
+  }
+
+  return res.json();
+}
