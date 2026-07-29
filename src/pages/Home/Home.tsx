@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Search } from "lucide-react";
 
-import { filterAndSortProducts, type SortOption } from "../../data/products";
+import { getProducts, type ProductListItem, type ProductSortOption } from "../../lib/api";
 import { colors, fontFamily, radius, spacing } from "../../styles/theme";
 import heroBanner from "../../assets/hero-banner.png";
 import emptyStateIllustration from "../../assets/empty-state-illustration.svg";
@@ -10,7 +10,7 @@ import ProductCard from "../../components/ProductCard";
 const PAGE_SIZE = 8;
 const DEBOUNCE_MS = 400;
 
-const SORT_OPTIONS: { value: SortOption; label: string }[] = [
+const SORT_OPTIONS: { value: ProductSortOption; label: string }[] = [
   { value: "newest", label: "Terbaru" },
   { value: "oldest", label: "Terlama" },
   { value: "price_asc", label: "Harga Terendah" },
@@ -41,15 +41,39 @@ const pageButtonStyle = (active: boolean): CSSProperties => ({
 function Home() {
   const [searchInput, setSearchInput] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [sortBy, setSortBy] = useState<SortOption>("newest");
+  const [sortBy, setSortBy] = useState<ProductSortOption>("newest");
   const [currentPage, setCurrentPage] = useState(1);
+  const [products, setProducts] = useState<ProductListItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(searchInput), DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const products = filterAndSortProducts(debouncedQuery, sortBy);
+  useEffect(() => {
+    let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching data on query/sort change, this IS the external sync
+    setIsLoading(true);
+    setLoadError(null);
+
+    getProducts(debouncedQuery, sortBy)
+      .then((data) => {
+        if (!cancelled) setProducts(data);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError("Gagal memuat produk. Silakan coba lagi.");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedQuery, sortBy]);
+
   const totalPages = Math.max(1, Math.ceil(products.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
   const pageProducts = products.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
@@ -115,7 +139,7 @@ function Home() {
         <select
           value={sortBy}
           onChange={(e) => {
-            setSortBy(e.target.value as SortOption);
+            setSortBy(e.target.value as ProductSortOption);
             setCurrentPage(1);
           }}
           style={{ ...controlStyle, cursor: "pointer" }}
@@ -128,7 +152,15 @@ function Home() {
         </select>
       </div>
 
-      {products.length === 0 ? (
+      {isLoading ? (
+        <p style={{ textAlign: "center", color: colors.mutedForeground, padding: `${spacing.xl} 0` }}>
+          Memuat produk...
+        </p>
+      ) : loadError ? (
+        <p style={{ textAlign: "center", color: colors.dangerForeground, padding: `${spacing.xl} 0` }}>
+          {loadError}
+        </p>
+      ) : products.length === 0 ? (
         <div
           style={{
             display: "flex",

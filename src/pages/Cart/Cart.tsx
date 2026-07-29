@@ -1,8 +1,8 @@
-import { type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ShoppingBag } from "lucide-react";
 
-import { getProductById } from "../../data/products";
+import { getProduct } from "../../lib/api";
 import { useCart } from "../../context/useCart";
 import { useAuth } from "../../context/useAuth";
 import { colors, fontFamily, radius, spacing } from "../../styles/theme";
@@ -30,6 +30,26 @@ function Cart() {
     selectedTotalPrice,
   } = useCart();
   const { isLoggedIn } = useAuth();
+
+  const [stockByProductId, setStockByProductId] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+
+    Promise.all(
+      items.map((item) =>
+        getProduct(item.product_id)
+          .then((p) => [item.product_id, p.stock_qty] as const)
+          .catch(() => [item.product_id, item.qty] as const)
+      )
+    ).then((results) => {
+      if (!cancelled) setStockByProductId(Object.fromEntries(results));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [items]);
 
   if (items.length === 0) {
     return (
@@ -132,8 +152,7 @@ function Cart() {
           </div>
 
           {items.map((item) => {
-            const product = getProductById(item.product_id);
-            const stockQty = product?.stock_qty ?? item.qty;
+            const stockQty = stockByProductId[item.product_id] ?? item.qty;
             const isSelected = selectedIds.includes(item.product_id);
 
             return (
@@ -176,11 +195,6 @@ function Cart() {
                   />
                   <div style={{ flex: 1 }}>
                     <p style={{ margin: 0, fontWeight: 600, color: colors.foreground }}>{item.name}</p>
-                    {product && (
-                      <p style={{ margin: "2px 0", color: colors.mutedForeground, fontSize: "14px" }}>
-                        {product.category}
-                      </p>
-                    )}
                     <p style={{ margin: 0, fontWeight: 700, color: colors.primary }}>
                       {formatPrice(item.price)}
                     </p>

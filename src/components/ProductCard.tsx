@@ -2,7 +2,7 @@ import type { MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { ShoppingCart } from "lucide-react";
 
-import type { Product } from "../types/product";
+import type { ProductListItem } from "../lib/api";
 import { useCart } from "../context/useCart";
 import { colors, fontFamily, radius, spacing } from "../styles/theme";
 import Badge from "./Badge";
@@ -16,7 +16,7 @@ function formatPrice(price: number) {
 }
 
 interface ProductCardProps {
-  product: Product;
+  product: ProductListItem;
 }
 
 function ProductCard({ product }: ProductCardProps) {
@@ -82,15 +82,13 @@ function ProductCard({ product }: ProductCardProps) {
         <p
           style={{
             margin: 0,
+            marginBottom: spacing.sm,
             fontFamily: fontFamily.heading,
             fontWeight: 700,
             color: colors.foreground,
           }}
         >
           {product.name}
-        </p>
-        <p style={{ margin: `2px 0 ${spacing.sm}`, color: colors.mutedForeground, fontSize: "13px" }}>
-          {product.category}
         </p>
         <div
           style={{
