@@ -9,6 +9,7 @@ import Modal from "../../../components/Modal";
 import Button from "../../../components/Button";
 import Badge from "../../../components/Badge";
 import Pagination from "../../../components/Pagination";
+import emptyStateIllustration from "../../../assets/empty-state-illustration.svg";
 
 const PAGE_SIZE = 6;
 
@@ -270,9 +271,51 @@ function AdminProducts() {
             </tr>
           </thead>
           <tbody>
-            {pageProducts.map((product) => {
-              const isOutOfStock = product.stock_qty === 0;
-              return (
+            {pageProducts.length === 0 ? (
+              <tr>
+                <td colSpan={5} style={{ padding: "64px 24px" }}>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                    <img src={emptyStateIllustration} alt="" style={{ width: "217px", height: "217px" }} />
+                    <h2
+                      style={{
+                        margin: 0,
+                        marginTop: "8px",
+                        fontFamily: fontFamily.heading,
+                        fontWeight: 700,
+                        fontSize: "25px",
+                        color: colors.primary,
+                      }}
+                    >
+                      No Products Yet
+                    </h2>
+                    <p
+                      style={{
+                        margin: 0,
+                        marginTop: "8px",
+                        maxWidth: "614px",
+                        textAlign: "center",
+                        fontFamily: fontFamily.heading,
+                        fontWeight: 400,
+                        fontSize: "18px",
+                        color: colors.mutedForeground,
+                      }}
+                    >
+                      Start by adding your first product to make it available for customers.
+                    </p>
+                    <Button
+                      variant="outline"
+                      onClick={() => navigate("/admin/products/new")}
+                      style={{ marginTop: "16px", padding: "10px 20px", fontSize: "14px" }}
+                    >
+                      Add Product
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              pageProducts.map((product) => {
+                const isOutOfStock = product.stock_qty === 0;
+                return (
                 <tr key={product.product_id}>
                   <td style={tdStyle}>
                     <div style={{ display: "flex", alignItems: "center", gap: spacing.sm }}>
@@ -319,16 +362,18 @@ function AdminProducts() {
                   </td>
                 </tr>
               );
-            })}
-            {Array.from({ length: Math.max(0, PAGE_SIZE - pageProducts.length) }, (_, i) => (
-              <tr key={`filler-${i}`} aria-hidden="true">
-                <td colSpan={5} style={tdStyle}>
-                  <div style={{ display: "flex", alignItems: "center", gap: spacing.sm, visibility: "hidden" }}>
-                    <div style={{ width: "40px", height: "40px" }} />
-                    <span>&nbsp;</span>
-                  </div>
-                </td>
-              </tr>
+              })
+            )}
+            {pageProducts.length > 0 &&
+              Array.from({ length: Math.max(0, PAGE_SIZE - pageProducts.length) }, (_, i) => (
+                <tr key={`filler-${i}`} aria-hidden="true">
+                  <td colSpan={5} style={tdStyle}>
+                    <div style={{ display: "flex", alignItems: "center", gap: spacing.sm, visibility: "hidden" }}>
+                      <div style={{ width: "40px", height: "40px" }} />
+                      <span>&nbsp;</span>
+                    </div>
+                  </td>
+                </tr>
             ))}
           </tbody>
         </table>

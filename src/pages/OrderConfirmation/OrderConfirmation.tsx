@@ -1,7 +1,9 @@
 import { Link, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
 
-import { getOrderById } from "../../data/orders";
-import type { Order, OrderStatus } from "../../types/order";
+import { getOrder, ApiError } from "../../lib/api";
+import type { GetOrderResponse } from "../../lib/api";
+import type { OrderStatus } from "../../types/order";
 import { colors, fontFamily, radius, spacing } from "../../styles/theme";
 
 function formatPrice(price: number) {
@@ -38,15 +40,51 @@ const STATUS_CONFIG: Record<
 
 function OrderConfirmation() {
   const { order_id } = useParams<{ order_id: string }>();
-  const order: Order | undefined = order_id ? getOrderById(order_id) : undefined;
+  const [order, setOrder] = useState<GetOrderResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  if (!order) {
+  useEffect(() => {
+    if (!order_id) {
+      setIsLoading(false);
+      return;
+    }
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching order data on mount, this IS the external sync
+    setIsLoading(true);
+    setError(null);
+
+    getOrder(order_id)
+      .then((data) => {
+        setOrder(data);
+      })
+      .catch((err) => {
+        if (err instanceof ApiError) {
+          setError(err.message);
+        } else {
+          setError("Gagal memuat data pesanan. Silakan coba lagi.");
+        }
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
+  }, [order_id]);
+
+  if (isLoading) {
+    return (
+      <div style={{ maxWidth: "560px", margin: "0 auto", textAlign: "center", padding: spacing.xl }}>
+        <p style={{ color: colors.mutedForeground }}>Memuat data pesanan...</p>
+      </div>
+    );
+  }
+
+  if (error || !order) {
     return (
       <div style={{ maxWidth: "560px", margin: "0 auto", textAlign: "center" }}>
         <h1 style={{ fontFamily: fontFamily.heading, color: colors.foreground }}>
           Order Confirmation
         </h1>
-        <p style={{ color: colors.mutedForeground }}>Pesanan tidak ditemukan.</p>
+        <p style={{ color: colors.mutedForeground }}>{error || "Pesanan tidak ditemukan."}</p>
         <Link to="/" style={{ color: colors.primary }}>
           Kembali ke Beranda
         </Link>
@@ -54,8 +92,8 @@ function OrderConfirmation() {
     );
   }
 
-  const statusInfo = STATUS_CONFIG[order.status];
-  const total = order.items.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const statusInfo = STATUS_CONFIG[order.payment_status];
+  const total = order.order_summary.items.reduce((sum, item) => sum + item.subtotal, 0);
 
   return (
     <div style={{ maxWidth: "560px", margin: "0 auto" }}>
@@ -94,7 +132,7 @@ function OrderConfirmation() {
             Order Placed!
           </h1>
           <p style={{ margin: `${spacing.xs} 0 0`, opacity: 0.85 }}>
-            {statusInfo.subtitle(order.shipping_info.full_name)}
+            {statusInfo.subtitle(order.order_summary.shipping_info.full_name)}
           </p>
         </div>
 
@@ -122,16 +160,11 @@ function OrderConfirmation() {
 
           <hr style={{ border: "none", borderTop: `1px solid ${colors.border}`, margin: `${spacing.md} 0` }} />
 
-          {order.items.map((item) => (
+          {order.order_summary.items.map((item, idx) => (
             <div
-              key={item.product_id}
+              key={idx}
               style={{ display: "flex", gap: spacing.sm, alignItems: "center", marginBottom: spacing.sm }}
             >
-              <img
-                src={item.thumbnail_url}
-                alt={item.name}
-                style={{ width: "56px", height: "56px", borderRadius: radius.sm, objectFit: "cover" }}
-              />
               <div style={{ flex: 1 }}>
                 <p style={{ margin: 0, fontWeight: 600, color: colors.foreground }}>{item.name}</p>
                 <p style={{ margin: 0, fontSize: "14px", color: colors.mutedForeground }}>Qty: {item.qty}</p>
@@ -140,7 +173,7 @@ function OrderConfirmation() {
             </div>
           ))}
 
-          {order.items.length > 1 && (
+          {order.order_summary.items.length > 1 && (
             <p style={{ textAlign: "right", fontWeight: 700, color: colors.foreground, margin: `${spacing.sm} 0` }}>
               Total: {formatPrice(total)}
             </p>
@@ -158,14 +191,14 @@ function OrderConfirmation() {
               SHIPPING TO
             </p>
             <p style={{ margin: `${spacing.xs} 0 0`, fontWeight: 600, color: colors.foreground }}>
-              {order.shipping_info.full_name}
+              {order.order_summary.shipping_info.full_name}
             </p>
             <p style={{ margin: `${spacing.xs} 0 0`, color: colors.mutedForeground, fontSize: "14px" }}>
-              {order.shipping_info.shipping_address}, {order.shipping_info.city}{" "}
-              {order.shipping_info.postal_code}
+              {order.order_summary.shipping_info.shipping_address}, {order.order_summary.shipping_info.city}{" "}
+              {order.order_summary.shipping_info.postal_code}
             </p>
             <p style={{ margin: `${spacing.xs} 0 0`, color: colors.mutedForeground, fontSize: "14px" }}>
-              {order.shipping_info.phone_number}
+              {order.order_summary.shipping_info.phone_number}
             </p>
           </div>
 

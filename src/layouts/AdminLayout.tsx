@@ -19,8 +19,8 @@ function AdminLayout() {
   const { email, logout } = useAuth();
   const [isSignOutOpen, setIsSignOutOpen] = useState(false);
 
-  const handleSignOut = () => {
-    logout();
+  const handleSignOut = async () => {
+    await logout();
     navigate("/");
   };
 

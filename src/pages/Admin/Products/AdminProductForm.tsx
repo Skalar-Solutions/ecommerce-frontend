@@ -7,7 +7,12 @@ import Button from "../../../components/Button";
 import TextInput from "../../../components/TextInput";
 
 const PLACEHOLDER_IMAGE_URL = "https://placehold.co/400x400/e5e7eb/64748b?text=No+Image";
-const IMAGE_URL_PATTERN = /^https:\/\/.+\.(jpg|jpeg|png|webp)$/i;
+
+const MAX_NAME_LENGTH = 100;
+const MAX_CATEGORY_LENGTH = 100;
+const MAX_DESCRIPTION_LENGTH = 5000;
+const MAX_PRICE = 30_000_000;
+const MAX_STOCK = 999;
 
 interface ProductFormState {
   name: string;
@@ -16,6 +21,15 @@ interface ProductFormState {
   description: string;
   stock_qty: string;
   image_url: string;
+}
+
+interface FormErrors {
+  name?: string;
+  price?: string;
+  stock_qty?: string;
+  category?: string;
+  description?: string;
+  image_url?: string;
 }
 
 const emptyFormState: ProductFormState = {
@@ -27,12 +41,49 @@ const emptyFormState: ProductFormState = {
   image_url: "",
 };
 
-function validateImageUrl(url: string): string | null {
-  if (url.trim() === "") return null;
-  if (!IMAGE_URL_PATTERN.test(url.trim())) {
-    return "Format URL gambar tidak valid. URL harus menggunakan https:// dan berakhiran .jpg, .jpeg, .png, atau .webp.";
-  }
-  return null;
+function validateName(value: string): string | undefined {
+  if (!value.trim()) return "Product name is required.";
+  if (value.length > MAX_NAME_LENGTH) return "This field can't exceed 100 characters.";
+  return undefined;
+}
+
+function validateCategory(value: string): string | undefined {
+  if (value.length > MAX_CATEGORY_LENGTH) return "This field can't exceed 100 characters.";
+  return undefined;
+}
+
+function validateDescription(value: string): string | undefined {
+  if (!value.trim()) return "Description is required.";
+  if (value.length > MAX_DESCRIPTION_LENGTH) return "This field can't exceed 5000 characters.";
+  return undefined;
+}
+
+function validatePrice(value: string): string | undefined {
+  if (!value.trim()) return "Price is required.";
+  const num = Number(value);
+  if (Number.isNaN(num) || num <= 0) return "Price must be a positive number.";
+  if (num > MAX_PRICE) return "Maximum price is Rp30,000,000.";
+  return undefined;
+}
+
+function validateStock(value: string): string | undefined {
+  if (!value.trim()) return "Stock is required.";
+  const num = Number(value);
+  if (Number.isNaN(num) || num < 0) return "Stock must be zero or a positive number.";
+  if (num > MAX_STOCK) return "Maximum Stock is 999.";
+  return undefined;
+}
+
+function validateImageUrl(url: string): Promise<string | undefined> {
+  const trimmed = url.trim();
+  if (!trimmed) return Promise.resolve(undefined);
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(undefined);
+    img.onerror = () => resolve("This URL is invalid or the image can't be accessed.");
+    img.src = trimmed;
+  });
 }
 
 const labelStyle: CSSProperties = {
@@ -88,7 +139,7 @@ function AdminProductForm() {
         }
       : emptyFormState
   );
-  const [imageUrlError, setImageUrlError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FormErrors>({});
 
   const handleFieldChange =
     (field: keyof ProductFormState) =>
@@ -96,18 +147,36 @@ function AdminProductForm() {
       setForm((prev) => ({ ...prev, [field]: e.target.value }));
     };
 
-  const handleImageUrlBlur = () => {
-    setImageUrlError(validateImageUrl(form.image_url));
+  const handleFieldBlur =
+    (field: "name" | "category" | "description" | "price" | "stock_qty") => () => {
+      const validators: Record<typeof field, (value: string) => string | undefined> = {
+        name: validateName,
+        category: validateCategory,
+        description: validateDescription,
+        price: validatePrice,
+        stock_qty: validateStock,
+      };
+      setErrors((prev) => ({ ...prev, [field]: validators[field](form[field]) }));
+    };
+
+  const handleImageUrlBlur = async () => {
+    const message = await validateImageUrl(form.image_url);
+    setErrors((prev) => ({ ...prev, image_url: message }));
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
-    const error = validateImageUrl(form.image_url);
-    if (error) {
-      setImageUrlError(error);
-      return;
-    }
+    const nextErrors: FormErrors = {
+      name: validateName(form.name),
+      category: validateCategory(form.category),
+      description: validateDescription(form.description),
+      price: validatePrice(form.price),
+      stock_qty: validateStock(form.stock_qty),
+      image_url: await validateImageUrl(form.image_url),
+    };
+    setErrors(nextErrors);
+    if (Object.values(nextErrors).some(Boolean)) return;
 
     const resolvedImageUrl = form.image_url.trim() || PLACEHOLDER_IMAGE_URL;
     const input = {
@@ -153,7 +222,7 @@ function AdminProductForm() {
             boxShadow: "0px 1px 2px rgba(15, 23, 42, 0.05)",
           }}
         >
-          <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: spacing.md }}>
+          <form onSubmit={handleSubmit} noValidate style={{ display: "flex", flexDirection: "column", gap: spacing.md }}>
             <TextInput
               label={
                 <>
@@ -163,7 +232,9 @@ function AdminProductForm() {
               type="text"
               value={form.name}
               onChange={handleFieldChange("name")}
+              onBlur={handleFieldBlur("name")}
               placeholder="e.g. Premium Wireless Headphones"
+              error={errors.name}
               required
             />
 
@@ -178,6 +249,8 @@ function AdminProductForm() {
                 min={0}
                 value={form.price}
                 onChange={handleFieldChange("price")}
+                onBlur={handleFieldBlur("price")}
+                error={errors.price}
                 required
               />
               <TextInput
@@ -190,6 +263,8 @@ function AdminProductForm() {
                 min={0}
                 value={form.stock_qty}
                 onChange={handleFieldChange("stock_qty")}
+                onBlur={handleFieldBlur("stock_qty")}
+                error={errors.stock_qty}
                 required
               />
             </div>
@@ -199,7 +274,9 @@ function AdminProductForm() {
               type="text"
               value={form.category}
               onChange={handleFieldChange("category")}
+              onBlur={handleFieldBlur("category")}
               placeholder="e.g. Electronics"
+              error={errors.category}
             />
 
             <div style={fieldWrapperStyle}>
@@ -209,10 +286,19 @@ function AdminProductForm() {
               <textarea
                 value={form.description}
                 onChange={handleFieldChange("description")}
+                onBlur={handleFieldBlur("description")}
                 placeholder="Product description..."
                 required
-                style={textareaStyle}
+                style={{
+                  ...textareaStyle,
+                  border: `1.27px solid ${errors.description ? colors.dangerForeground : colors.border}`,
+                }}
               />
+              {errors.description && (
+                <span style={{ color: colors.dangerForeground, fontSize: "13px", fontWeight: 400 }}>
+                  {errors.description}
+                </span>
+              )}
             </div>
 
             <TextInput
@@ -222,7 +308,7 @@ function AdminProductForm() {
               onChange={handleFieldChange("image_url")}
               onBlur={handleImageUrlBlur}
               placeholder="https://..."
-              error={imageUrlError ?? undefined}
+              error={errors.image_url}
               style={{ height: "42.5px" }}
             />
 

@@ -6,6 +6,7 @@ interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   width?: string;
+  padding?: string;
   children: ReactNode;
 }
 
@@ -22,7 +23,7 @@ const backdropStyle: CSSProperties = {
   zIndex: 50,
 };
 
-function Modal({ isOpen, onClose, width = "384px", children }: ModalProps) {
+function Modal({ isOpen, onClose, width = "384px", padding = "32px", children }: ModalProps) {
   if (!isOpen) return null;
 
   const stopPropagation = (e: MouseEvent) => e.stopPropagation();
@@ -35,7 +36,7 @@ function Modal({ isOpen, onClose, width = "384px", children }: ModalProps) {
           boxSizing: "border-box",
           width,
           maxWidth: width,
-          padding: "32px",
+          padding,
           backgroundColor: colors.card,
           border: `1.27px solid ${colors.border}`,
           boxShadow: "0px 10px 15px rgba(15, 23, 42, 0.1), 0px 1px 2px rgba(15, 23, 42, 0.05)",
