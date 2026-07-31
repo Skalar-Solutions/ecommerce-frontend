@@ -165,3 +165,30 @@ export async function getOrder(orderId: string): Promise<GetOrderResponse> {
 
   return res.json();
 }
+
+export interface AdminProduct {
+  product_id: string;
+  name: string;
+  price: number;
+  description: string;
+  stock_qty: number;
+  image_url: string | null;
+}
+
+export async function getAdminProducts(): Promise<AdminProduct[]> {
+  const res = await fetch(`${API_BASE_URL}/admin/products`, {
+    credentials: "include",
+  });
+
+  if (res.status === 401) {
+    throw new ApiError(401, "Sesi Anda sudah berakhir. Silakan login ulang.");
+  }
+  if (res.status === 403) {
+    throw new ApiError(403, "Anda tidak memiliki akses ke halaman produk admin.");
+  }
+  if (!res.ok) {
+    throw new ApiError(res.status, `Failed to fetch admin products (status ${res.status})`);
+  }
+
+  return res.json();
+}

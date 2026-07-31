@@ -1,17 +1,18 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, ArrowUpDown, ChevronDown, Plus, Pencil, Trash2 } from "lucide-react";
+import { ArrowUpDown, ChevronDown, Pencil, Plus, Search, Trash2 } from "lucide-react";
 
-import type { Product } from "../../../types/product";
-import { useProducts } from "../../../context/useProducts";
+import { ApiError, getAdminProducts, type AdminProduct } from "../../../lib/api";
+import { formatPrice } from "../../../domain/pricing/formatPrice";
 import { colors, fontFamily, radius, spacing } from "../../../styles/theme";
-import Modal from "../../../components/Modal";
-import Button from "../../../components/Button";
 import Badge from "../../../components/Badge";
+import Button from "../../../components/Button";
+import Modal from "../../../components/Modal";
 import Pagination from "../../../components/Pagination";
 import emptyStateIllustration from "../../../assets/empty-state-illustration.svg";
 
 const PAGE_SIZE = 6;
+const PLACEHOLDER_IMAGE_URL = "https://placehold.co/400x400/e5e7eb/64748b?text=No+Image";
 
 type SortOption = "none" | "name_asc" | "name_desc" | "price_asc" | "price_desc" | "stock_asc" | "stock_desc";
 
@@ -24,14 +25,6 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "stock_asc", label: "Stock low-high" },
   { value: "stock_desc", label: "Stock high-low" },
 ];
-
-function formatPrice(price: number) {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(price);
-}
 
 const cardStyle: CSSProperties = {
   backgroundColor: colors.card,
@@ -53,31 +46,6 @@ const tdStyle: CSSProperties = {
   borderBottom: `1px solid ${colors.border}`,
 };
 
-const editButtonStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "6px",
-  padding: "6px 12px",
-  borderRadius: radius.md,
-  border: "none",
-  backgroundColor: "transparent",
-  color: colors.iconDefault,
-  fontWeight: 600,
-  fontSize: "14px",
-  cursor: "pointer",
-};
-
-const deleteButtonStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  padding: "6px 8px",
-  borderRadius: radius.md,
-  border: "none",
-  backgroundColor: "transparent",
-  cursor: "pointer",
-};
-
 const toolbarFieldBase: CSSProperties = {
   height: "40px",
   boxSizing: "border-box",
@@ -89,49 +57,70 @@ const toolbarFieldBase: CSSProperties = {
   outline: "none",
 };
 
+function sortProducts(products: AdminProduct[], sortBy: SortOption) {
+  return [...products].sort((a, b) => {
+    switch (sortBy) {
+      case "name_asc":
+        return a.name.localeCompare(b.name);
+      case "name_desc":
+        return b.name.localeCompare(a.name);
+      case "price_asc":
+        return a.price - b.price;
+      case "price_desc":
+        return b.price - a.price;
+      case "stock_asc":
+        return a.stock_qty - b.stock_qty;
+      case "stock_desc":
+        return b.stock_qty - a.stock_qty;
+      default:
+        return 0;
+    }
+  });
+}
+
 function AdminProducts() {
   const navigate = useNavigate();
-  const { products, deleteProduct } = useProducts();
-  const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [products, setProducts] = useState<AdminProduct[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<AdminProduct | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("none");
   const [isSortOpen, setIsSortOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  const handleDeleteConfirm = () => {
-    if (!deleteTarget) return;
-    deleteProduct(deleteTarget.product_id);
-    setDeleteTarget(null);
-  };
+  useEffect(() => {
+    let cancelled = false;
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching admin products on mount, this IS the external sync
+    setIsLoading(true);
+    setLoadError(null);
+
+    getAdminProducts()
+      .then((data) => {
+        if (!cancelled) setProducts(data);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setLoadError(error instanceof ApiError ? error.message : "Gagal memuat produk admin.");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const query = searchQuery.trim().toLowerCase();
-  const filteredProducts = products
-    .filter((product) => {
+  const filteredProducts = sortProducts(
+    products.filter((product) => {
       if (!query) return true;
-      return (
-        product.name.toLowerCase().includes(query) ||
-        product.product_id.toLowerCase().includes(query) ||
-        product.category.toLowerCase().includes(query)
-      );
-    })
-    .sort((a, b) => {
-      switch (sortBy) {
-        case "name_asc":
-          return a.name.localeCompare(b.name);
-        case "name_desc":
-          return b.name.localeCompare(a.name);
-        case "price_asc":
-          return a.price - b.price;
-        case "price_desc":
-          return b.price - a.price;
-        case "stock_asc":
-          return a.stock_qty - b.stock_qty;
-        case "stock_desc":
-          return b.stock_qty - a.stock_qty;
-        default:
-          return 0;
-      }
-    });
+      return product.name.toLowerCase().includes(query) || product.product_id.toLowerCase().includes(query);
+    }),
+    sortBy
+  );
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -139,14 +128,7 @@ function AdminProducts() {
 
   return (
     <div>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: spacing.lg,
-        }}
-      >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: spacing.lg }}>
         <h1 style={{ fontFamily: fontFamily.heading, color: colors.foreground, margin: 0 }}>
           Product Management
         </h1>
@@ -166,13 +148,8 @@ function AdminProducts() {
               setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder="Search by name, ID, or category..."
-            style={{
-              ...toolbarFieldBase,
-              width: "100%",
-              padding: "0 12px 0 36px",
-              color: colors.foreground,
-            }}
+            placeholder="Search by name or ID..."
+            style={{ ...toolbarFieldBase, width: "100%", padding: "0 12px 0 36px", color: colors.foreground }}
           />
         </div>
 
@@ -255,43 +232,43 @@ function AdminProducts() {
       <div style={{ ...cardStyle, overflow: "hidden" }}>
         <table style={{ width: "100%", tableLayout: "fixed", borderCollapse: "collapse" }}>
           <colgroup>
-            <col style={{ width: "32%" }} />
-            <col style={{ width: "16%" }} />
-            <col style={{ width: "14%" }} />
-            <col style={{ width: "16%" }} />
-            <col style={{ width: "22%" }} />
+            <col style={{ width: "38%" }} />
+            <col style={{ width: "20%" }} />
+            <col style={{ width: "18%" }} />
+            <col style={{ width: "24%" }} />
           </colgroup>
           <thead>
             <tr>
               <th style={thStyle}>PRODUCT</th>
               <th style={thStyle}>PRICE</th>
               <th style={thStyle}>STOCK</th>
-              <th style={thStyle}>CATEGORY</th>
               <th style={thStyle}>ACTIONS</th>
             </tr>
           </thead>
           <tbody>
-            {pageProducts.length === 0 ? (
+            {isLoading ? (
               <tr>
-                <td colSpan={5} style={{ padding: "64px 24px" }}>
+                <td colSpan={4} style={{ padding: "64px 24px", textAlign: "center", color: colors.mutedForeground }}>
+                  Memuat produk...
+                </td>
+              </tr>
+            ) : loadError ? (
+              <tr>
+                <td colSpan={4} style={{ padding: "64px 24px", textAlign: "center", color: colors.dangerForeground }}>
+                  {loadError}
+                </td>
+              </tr>
+            ) : pageProducts.length === 0 ? (
+              <tr>
+                <td colSpan={4} style={{ padding: "64px 24px" }}>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
                     <img src={emptyStateIllustration} alt="" style={{ width: "217px", height: "217px" }} />
-                    <h2
-                      style={{
-                        margin: 0,
-                        marginTop: "8px",
-                        fontFamily: fontFamily.heading,
-                        fontWeight: 700,
-                        fontSize: "25px",
-                        color: colors.primary,
-                      }}
-                    >
+                    <h2 style={{ margin: "8px 0 0", fontFamily: fontFamily.heading, fontWeight: 700, fontSize: "25px", color: colors.primary }}>
                       No Products Yet
                     </h2>
                     <p
                       style={{
-                        margin: 0,
-                        marginTop: "8px",
+                        margin: "8px 0 0",
                         maxWidth: "614px",
                         textAlign: "center",
                         fontFamily: fontFamily.heading,
@@ -315,59 +292,77 @@ function AdminProducts() {
             ) : (
               pageProducts.map((product) => {
                 const isOutOfStock = product.stock_qty === 0;
+
                 return (
-                <tr key={product.product_id}>
-                  <td style={tdStyle}>
-                    <div style={{ display: "flex", alignItems: "center", gap: spacing.sm }}>
-                      <img
-                        src={product.thumbnail_url}
-                        alt={product.name}
-                        style={{ width: "40px", height: "40px", borderRadius: radius.sm, objectFit: "cover" }}
-                      />
-                      <span
-                        style={{
-                          fontWeight: 600,
-                          color: colors.foreground,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {product.name}
-                      </span>
-                    </div>
-                  </td>
-                  <td style={{ ...tdStyle, fontWeight: 700, color: colors.primary }}>
-                    {formatPrice(product.price)}
-                  </td>
-                  <td style={tdStyle}>
-                    <Badge variant={isOutOfStock ? "danger" : "success"}>
-                      {isOutOfStock ? "Out of Stock" : "In Stock"}
-                    </Badge>
-                  </td>
-                  <td style={{ ...tdStyle, color: colors.mutedForeground }}>{product.category}</td>
-                  <td style={tdStyle}>
-                    <div style={{ display: "flex", alignItems: "center", gap: spacing.sm }}>
-                      <button
-                        onClick={() => navigate(`/admin/products/${product.product_id}/edit`)}
-                        style={editButtonStyle}
-                      >
-                        <Pencil size={13} color={colors.iconDefault} />
-                        Edit
-                      </button>
-                      <button onClick={() => setDeleteTarget(product)} style={deleteButtonStyle}>
-                        <Trash2 size={13} color={colors.dangerForeground} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              );
+                  <tr key={product.product_id}>
+                    <td style={tdStyle}>
+                      <div style={{ display: "flex", alignItems: "center", gap: spacing.sm }}>
+                        <img
+                          src={product.image_url ?? PLACEHOLDER_IMAGE_URL}
+                          alt={product.name}
+                          style={{ width: "40px", height: "40px", borderRadius: radius.sm, objectFit: "cover" }}
+                        />
+                        <span style={{ fontWeight: 600, color: colors.foreground, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {product.name}
+                        </span>
+                      </div>
+                    </td>
+                    <td style={{ ...tdStyle, fontWeight: 700, color: colors.primary }}>
+                      {formatPrice(product.price)}
+                    </td>
+                    <td style={tdStyle}>
+                      <Badge variant={isOutOfStock ? "danger" : "success"}>
+                        {isOutOfStock ? "Out of Stock" : "In Stock"}
+                      </Badge>
+                    </td>
+                    <td style={tdStyle}>
+                      <div style={{ display: "flex", alignItems: "center", gap: spacing.sm }}>
+                        <button
+                          onClick={() => navigate(`/admin/products/${product.product_id}/edit`)}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            padding: "6px 12px",
+                            borderRadius: radius.md,
+                            border: "none",
+                            backgroundColor: "transparent",
+                            color: colors.iconDefault,
+                            fontWeight: 600,
+                            fontSize: "14px",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <Pencil size={13} color={colors.iconDefault} />
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => setDeleteTarget(product)}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            padding: "6px 8px",
+                            borderRadius: radius.md,
+                            border: "none",
+                            backgroundColor: "transparent",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <Trash2 size={13} color={colors.dangerForeground} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
               })
             )}
-            {pageProducts.length > 0 &&
+            {!isLoading &&
+              !loadError &&
+              pageProducts.length > 0 &&
               Array.from({ length: Math.max(0, PAGE_SIZE - pageProducts.length) }, (_, i) => (
                 <tr key={`filler-${i}`} aria-hidden="true">
-                  <td colSpan={5} style={tdStyle}>
+                  <td colSpan={4} style={tdStyle}>
                     <div style={{ display: "flex", alignItems: "center", gap: spacing.sm, visibility: "hidden" }}>
                       <div style={{ width: "40px", height: "40px" }} />
                       <span>&nbsp;</span>
@@ -398,42 +393,18 @@ function AdminProducts() {
             >
               <Trash2 size={22} color={colors.dangerForeground} strokeWidth={1.83} />
             </div>
-            <h3
-              style={{
-                margin: 0,
-                paddingTop: "16px",
-                fontFamily: fontFamily.heading,
-                fontWeight: 600,
-                fontSize: "18px",
-                color: colors.foreground,
-              }}
-            >
+            <h3 style={{ margin: 0, paddingTop: "16px", fontFamily: fontFamily.heading, fontWeight: 600, fontSize: "18px", color: colors.foreground }}>
               Delete Product
             </h3>
-            <p
-              style={{
-                margin: 0,
-                paddingTop: "8px",
-                fontFamily: fontFamily.heading,
-                fontWeight: 400,
-                fontSize: "14px",
-                lineHeight: "20px",
-                color: colors.iconDefault,
-              }}
-            >
-              Are you sure you want to delete <strong>“{deleteTarget.name}”</strong>? This action
-              cannot be undone.
+            <p style={{ margin: 0, paddingTop: "8px", fontFamily: fontFamily.heading, fontWeight: 400, fontSize: "14px", lineHeight: "20px", color: colors.iconDefault }}>
+              Delete product API will be connected in SKA-57.
             </p>
             <div style={{ display: "flex", gap: "12px", paddingTop: "24px" }}>
-              <Button
-                variant="outline"
-                onClick={() => setDeleteTarget(null)}
-                style={{ flex: 1, padding: "10px 20px", fontSize: "14px" }}
-              >
+              <Button variant="outline" onClick={() => setDeleteTarget(null)} style={{ flex: 1, padding: "10px 20px", fontSize: "14px" }}>
                 Cancel
               </Button>
               <button
-                onClick={handleDeleteConfirm}
+                onClick={() => setDeleteTarget(null)}
                 style={{
                   flex: 1,
                   padding: "10px 20px",
@@ -447,7 +418,7 @@ function AdminProducts() {
                   cursor: "pointer",
                 }}
               >
-                Delete
+                Close
               </button>
             </div>
           </>
