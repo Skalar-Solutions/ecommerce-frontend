@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowUpDown, ChevronDown, Pencil, Plus, Search, Trash2 } from "lucide-react";
 
-import { ApiError, getAdminProducts, type AdminProduct } from "../../../lib/api";
+import { ApiError, deleteAdminProduct, getAdminProducts, type AdminProduct } from "../../../lib/api";
 import { formatPrice } from "../../../domain/pricing/formatPrice";
 import { colors, fontFamily, radius, spacing } from "../../../styles/theme";
 import Badge from "../../../components/Badge";
@@ -88,6 +88,8 @@ function AdminProducts() {
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -125,6 +127,31 @@ function AdminProducts() {
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
   const pageProducts = filteredProducts.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  const handleOpenDelete = (product: AdminProduct) => {
+    setDeleteError(null);
+    setDeleteTarget(product);
+  };
+
+  const handleCloseDelete = () => {
+    setDeleteTarget(null);
+    setDeleteError(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleteError(null);
+    setIsDeleting(true);
+    try {
+      await deleteAdminProduct(deleteTarget.product_id);
+      setProducts((prev) => prev.filter((p) => p.product_id !== deleteTarget.product_id));
+      setDeleteTarget(null);
+    } catch (error) {
+      setDeleteError(error instanceof ApiError ? error.message : "Gagal menghapus produk. Silakan coba lagi.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   return (
     <div>
@@ -337,7 +364,7 @@ function AdminProducts() {
                           Edit
                         </button>
                         <button
-                          onClick={() => setDeleteTarget(product)}
+                          onClick={() => handleOpenDelete(product)}
                           style={{
                             display: "inline-flex",
                             alignItems: "center",
@@ -376,7 +403,7 @@ function AdminProducts() {
 
       <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setCurrentPage} />
 
-      <Modal isOpen={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)}>
+      <Modal isOpen={Boolean(deleteTarget)} onClose={handleCloseDelete}>
         {deleteTarget && (
           <>
             <div
@@ -397,14 +424,36 @@ function AdminProducts() {
               Delete Product
             </h3>
             <p style={{ margin: 0, paddingTop: "8px", fontFamily: fontFamily.heading, fontWeight: 400, fontSize: "14px", lineHeight: "20px", color: colors.iconDefault }}>
-              Delete product API will be connected in SKA-57.
+              Are you sure you want to delete <strong>{deleteTarget.name}</strong>? This action cannot be undone.
             </p>
+            {deleteError && (
+              <p
+                style={{
+                  margin: 0,
+                  marginTop: "12px",
+                  padding: spacing.sm,
+                  backgroundColor: "#FEF2F2",
+                  color: colors.dangerForeground,
+                  borderRadius: radius.sm,
+                  fontSize: "13px",
+                  textAlign: "left",
+                }}
+              >
+                {deleteError}
+              </p>
+            )}
             <div style={{ display: "flex", gap: "12px", paddingTop: "24px" }}>
-              <Button variant="outline" onClick={() => setDeleteTarget(null)} style={{ flex: 1, padding: "10px 20px", fontSize: "14px" }}>
+              <Button
+                variant="outline"
+                onClick={handleCloseDelete}
+                disabled={isDeleting}
+                style={{ flex: 1, padding: "10px 20px", fontSize: "14px" }}
+              >
                 Cancel
               </Button>
               <button
-                onClick={() => setDeleteTarget(null)}
+                onClick={handleConfirmDelete}
+                disabled={isDeleting}
                 style={{
                   flex: 1,
                   padding: "10px 20px",
@@ -415,10 +464,11 @@ function AdminProducts() {
                   fontFamily: fontFamily.heading,
                   fontWeight: 600,
                   fontSize: "14px",
-                  cursor: "pointer",
+                  cursor: isDeleting ? "not-allowed" : "pointer",
+                  opacity: isDeleting ? 0.6 : 1,
                 }}
               >
-                Close
+                {isDeleting ? "Deleting..." : "Delete"}
               </button>
             </div>
           </>

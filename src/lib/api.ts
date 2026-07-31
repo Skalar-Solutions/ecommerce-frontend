@@ -240,3 +240,24 @@ export async function updateAdminProduct(
   });
   return handleAdminProductWriteResponse(res);
 }
+
+export async function deleteAdminProduct(productId: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/admin/products/${productId}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+
+  if (res.status === 401) {
+    throw new ApiError(401, "Sesi Anda sudah berakhir. Silakan login ulang.");
+  }
+  if (res.status === 403) {
+    throw new ApiError(403, "Anda tidak memiliki akses untuk menghapus produk.");
+  }
+  if (res.status === 404) {
+    throw new ApiError(404, "Produk tidak ditemukan.");
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new ApiError(res.status, body?.message ?? `Failed to delete product (status ${res.status})`);
+  }
+}
