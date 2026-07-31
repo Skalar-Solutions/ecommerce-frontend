@@ -1,9 +1,13 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { Search, ArrowUpDown, ChevronDown, Eye } from "lucide-react";
 
-import { adminOrders as initialOrders } from "../../../data/adminOrders";
-import type { AdminOrder, FulfillmentStatus } from "../../../types/adminOrder";
+import {
+  ApiError,
+  getAdminOrders,
+  type AdminOrderListItem,
+  type FulfillmentStatus,
+} from "../../../lib/api";
 import { colors, fontFamily, radius, spacing } from "../../../styles/theme";
 import Pagination from "../../../components/Pagination";
 import StatusDropdown, { type StatusDropdownOption } from "../../../components/StatusDropdown";
@@ -13,8 +17,8 @@ const PAGE_SIZE = 6;
 
 const STATUS_OPTIONS: StatusDropdownOption<FulfillmentStatus>[] = [
   { value: "pending", label: "Pending", backgroundColor: colors.warning, color: colors.warningForeground },
-  { value: "processing", label: "Processing", backgroundColor: colors.accent, color: colors.primary },
-  { value: "completed", label: "Completed", backgroundColor: colors.success, color: colors.successForeground },
+  { value: "diproses", label: "Diproses", backgroundColor: colors.accent, color: colors.primary },
+  { value: "selesai", label: "Selesai", backgroundColor: colors.success, color: colors.successForeground },
 ];
 
 type SortOption =
@@ -90,15 +94,43 @@ const toolbarFieldBase: CSSProperties = {
 };
 
 function AdminOrders() {
-  const [orders, setOrders] = useState<AdminOrder[]>(initialOrders);
+  const [orders, setOrders] = useState<AdminOrderListItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("none");
   const [isSortOpen, setIsSortOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching admin orders on mount, this IS the external sync
+    setIsLoading(true);
+    setLoadError(null);
+
+    getAdminOrders()
+      .then((data) => {
+        if (!cancelled) setOrders(data);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setLoadError(error instanceof ApiError ? error.message : "Gagal memuat data order.");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Update status di sini masih lokal (cosmetic) - belum persist ke BE.
+  // Wiring PATCH /admin/orders/:order_id/status itu scope SKA-59.
   const handleStatusChange = (orderId: string, status: FulfillmentStatus) => {
     setOrders((prev) =>
-      prev.map((order) => (order.order_id === orderId ? { ...order, status } : order))
+      prev.map((order) => (order.order_id === orderId ? { ...order, fulfillment_status: status } : order))
     );
   };
 
@@ -126,6 +158,7 @@ function AdminOrders() {
         case "date_desc":
           return b.created_at.localeCompare(a.created_at);
         default:
+          // Default order dari API udah created_at DESC (terbaru di atas).
           return 0;
       }
     });
@@ -243,19 +276,17 @@ function AdminOrders() {
       <div style={cardStyle}>
         <table style={{ width: "100%", tableLayout: "fixed", borderCollapse: "collapse" }}>
           <colgroup>
-            <col style={{ width: "13%" }} />
-            <col style={{ width: "15%" }} />
-            <col style={{ width: "22%" }} />
-            <col style={{ width: "13%" }} />
-            <col style={{ width: "14%" }} />
-            <col style={{ width: "13%" }} />
+            <col style={{ width: "18%" }} />
+            <col style={{ width: "24%" }} />
+            <col style={{ width: "16%" }} />
+            <col style={{ width: "16%" }} />
+            <col style={{ width: "16%" }} />
             <col style={{ width: "10%" }} />
           </colgroup>
           <thead>
             <tr>
               <th style={{ ...thStyle, borderTopLeftRadius: radius.lg }}>ORDER ID</th>
               <th style={thStyle}>CUSTOMER</th>
-              <th style={thStyle}>PRODUCT</th>
               <th style={thStyle}>TOTAL</th>
               <th style={thStyle}>DATE</th>
               <th style={thStyle}>STATUS</th>
@@ -263,9 +294,21 @@ function AdminOrders() {
             </tr>
           </thead>
           <tbody>
-            {pageOrders.length === 0 ? (
+            {isLoading ? (
               <tr>
-                <td colSpan={7} style={{ padding: "64px 24px" }}>
+                <td colSpan={6} style={{ padding: "64px 24px", textAlign: "center", color: colors.mutedForeground }}>
+                  Memuat order...
+                </td>
+              </tr>
+            ) : loadError ? (
+              <tr>
+                <td colSpan={6} style={{ padding: "64px 24px", textAlign: "center", color: colors.dangerForeground }}>
+                  {loadError}
+                </td>
+              </tr>
+            ) : pageOrders.length === 0 ? (
+              <tr>
+                <td colSpan={6} style={{ padding: "64px 24px" }}>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
                     <img src={emptyStateIllustration} alt="" style={{ width: "217px", height: "217px" }} />
                     <h2
@@ -298,69 +341,50 @@ function AdminOrders() {
                 </td>
               </tr>
             ) : (
-              pageOrders.map((order) => {
-                const productLabel =
-                  order.items.length > 1
-                    ? `${order.items[0].product_name} +${order.items.length - 1} lainnya`
-                    : order.items[0]?.product_name;
-
-                return (
-                  <tr key={order.order_id}>
-                    <td style={{ ...tdStyle, fontFamily: "'Consolas', monospace", color: colors.primary }}>
-                      {order.order_id}
-                    </td>
-                    <td style={{ ...tdStyle, fontWeight: 400, color: colors.foreground }}>
-                      {order.customer_name}
-                    </td>
-                    <td
+              pageOrders.map((order) => (
+                <tr key={order.order_id}>
+                  <td style={{ ...tdStyle, fontFamily: "'Consolas', monospace", color: colors.primary }}>
+                    {order.order_id}
+                  </td>
+                  <td style={{ ...tdStyle, fontWeight: 400, color: colors.foreground }}>
+                    {order.customer_name}
+                  </td>
+                  <td style={{ ...tdStyle, fontWeight: 600, color: colors.foreground }}>
+                    {formatPrice(order.total)}
+                  </td>
+                  <td style={{ ...tdStyle, fontWeight: 400, color: colors.mutedForeground }}>
+                    {formatDate(order.created_at)}
+                  </td>
+                  <td style={tdStyle}>
+                    <StatusDropdown
+                      value={order.fulfillment_status}
+                      options={STATUS_OPTIONS}
+                      onChange={(status) => handleStatusChange(order.order_id, status)}
+                      align="right"
+                    />
+                  </td>
+                  <td style={tdStyle}>
+                    <Link
+                      to={`/admin/orders/${order.order_id}`}
                       style={{
-                        ...tdStyle,
-                        fontWeight: 400,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        padding: "6px 12px",
+                        borderRadius: radius.md,
                         color: colors.iconDefault,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
+                        fontFamily: fontFamily.heading,
+                        fontWeight: 600,
+                        fontSize: "14px",
+                        textDecoration: "none",
                       }}
                     >
-                      {productLabel}
-                    </td>
-                    <td style={{ ...tdStyle, fontWeight: 600, color: colors.foreground }}>
-                      {formatPrice(order.total)}
-                    </td>
-                    <td style={{ ...tdStyle, fontWeight: 400, color: colors.mutedForeground }}>
-                      {formatDate(order.created_at)}
-                    </td>
-                    <td style={tdStyle}>
-                      <StatusDropdown
-                        value={order.status}
-                        options={STATUS_OPTIONS}
-                        onChange={(status) => handleStatusChange(order.order_id, status)}
-                        align="right"
-                      />
-                    </td>
-                    <td style={tdStyle}>
-                      <Link
-                        to={`/admin/orders/${order.order_id}`}
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "6px",
-                          padding: "6px 12px",
-                          borderRadius: radius.md,
-                          color: colors.iconDefault,
-                          fontFamily: fontFamily.heading,
-                          fontWeight: 600,
-                          fontSize: "14px",
-                          textDecoration: "none",
-                        }}
-                      >
-                        <Eye size={13} color={colors.iconDefault} strokeWidth={1.083} />
-                        View
-                      </Link>
-                    </td>
-                  </tr>
-                );
-              })
+                      <Eye size={13} color={colors.iconDefault} strokeWidth={1.083} />
+                      View
+                    </Link>
+                  </td>
+                </tr>
+              ))
             )}
           </tbody>
         </table>

@@ -261,3 +261,34 @@ export async function deleteAdminProduct(productId: string): Promise<void> {
     throw new ApiError(res.status, body?.message ?? `Failed to delete product (status ${res.status})`);
   }
 }
+
+// Enum sesuai backend (domain/order/model.go) — beda dari nilai lama di
+// src/types/adminOrder.ts (mock, pakai pending|processing|completed).
+export type FulfillmentStatus = "pending" | "diproses" | "selesai";
+
+export interface AdminOrderListItem {
+  order_id: string;
+  customer_name: string;
+  total: number;
+  payment_status: PaymentStatus;
+  fulfillment_status: FulfillmentStatus;
+  created_at: string;
+}
+
+export async function getAdminOrders(): Promise<AdminOrderListItem[]> {
+  const res = await fetch(`${API_BASE_URL}/admin/orders`, {
+    credentials: "include",
+  });
+
+  if (res.status === 401) {
+    throw new ApiError(401, "Sesi Anda sudah berakhir. Silakan login ulang.");
+  }
+  if (res.status === 403) {
+    throw new ApiError(403, "Anda tidak memiliki akses ke halaman order admin.");
+  }
+  if (!res.ok) {
+    throw new ApiError(res.status, `Failed to fetch admin orders (status ${res.status})`);
+  }
+
+  return res.json();
+}
