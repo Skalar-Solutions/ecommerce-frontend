@@ -1,49 +1,41 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
-import { AuthContext, type UserRole } from "./authContext";
-
-const STORAGE_KEY = "satuklik_auth";
-const MOCK_CUSTOMER_EMAIL = "buyer@example.com";
-const MOCK_OWNER_EMAIL = "owner@satuklik.com";
-
-interface StoredAuth {
-  isLoggedIn: boolean;
-  role: UserRole | null;
-}
-
-function readStoredAuth(): StoredAuth {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { isLoggedIn: false, role: null };
-    return JSON.parse(raw) as StoredAuth;
-  } catch {
-    return { isLoggedIn: false, role: null };
-  }
-}
+import { getAuthMe, logoutRequest, type UserRole } from "../lib/api";
+import { AuthContext } from "./authContext";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [auth, setAuth] = useState<StoredAuth>(readStoredAuth);
+  const [email, setEmail] = useState<string | null>(null);
+  const [role, setRole] = useState<UserRole | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const me = await getAuthMe();
+      setEmail(me?.email ?? null);
+      setRole(me?.role ?? null);
+    } catch (error) {
+      console.error("Failed to check auth session", error);
+      setEmail(null);
+      setRole(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(auth));
-  }, [auth]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial session check on mount, this IS the external sync
+    refresh();
+  }, [refresh]);
 
-  const login = (role: UserRole = "customer") => {
-    setAuth({ isLoggedIn: true, role });
-  };
-
-  const logout = () => {
-    setAuth({ isLoggedIn: false, role: null });
-  };
-
-  const email = auth.isLoggedIn
-    ? auth.role === "owner"
-      ? MOCK_OWNER_EMAIL
-      : MOCK_CUSTOMER_EMAIL
-    : null;
+  const logout = useCallback(async () => {
+    await logoutRequest();
+    setEmail(null);
+    setRole(null);
+  }, []);
 
   return (
-    <AuthContext.Provider value={{ isLoggedIn: auth.isLoggedIn, email, role: auth.role, login, logout }}>
+    <AuthContext.Provider value={{ isLoggedIn: Boolean(email), isLoading, email, role, refresh, logout }}>
       {children}
     </AuthContext.Provider>
   );

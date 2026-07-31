@@ -8,6 +8,7 @@ export interface CartContextValue {
   addItem: (item: CartItem) => void;
   updateQty: (productId: string, qty: number) => void;
   removeItem: (productId: string) => void;
+  clearCart: () => void;
   toggleSelected: (productId: string) => void;
   toggleSelectAll: () => void;
   totalCount: number;
