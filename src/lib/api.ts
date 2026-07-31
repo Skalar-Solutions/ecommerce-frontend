@@ -192,3 +192,51 @@ export async function getAdminProducts(): Promise<AdminProduct[]> {
 
   return res.json();
 }
+
+export interface AdminProductWritePayload {
+  name: string;
+  price: number;
+  description: string;
+  stock_qty: number;
+  image_url: string | null;
+}
+
+async function handleAdminProductWriteResponse(res: Response): Promise<AdminProduct> {
+  if (res.status === 401) {
+    throw new ApiError(401, "Sesi Anda sudah berakhir. Silakan login ulang.");
+  }
+  if (res.status === 403) {
+    throw new ApiError(403, "Anda tidak memiliki akses untuk mengubah produk.");
+  }
+  if (res.status === 404) {
+    throw new ApiError(404, "Produk tidak ditemukan.");
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new ApiError(res.status, body?.message ?? `Failed to save product (status ${res.status})`);
+  }
+  return res.json();
+}
+
+export async function createAdminProduct(payload: AdminProductWritePayload): Promise<AdminProduct> {
+  const res = await fetch(`${API_BASE_URL}/admin/products`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleAdminProductWriteResponse(res);
+}
+
+export async function updateAdminProduct(
+  productId: string,
+  payload: AdminProductWritePayload
+): Promise<AdminProduct> {
+  const res = await fetch(`${API_BASE_URL}/admin/products/${productId}`, {
+    method: "PUT",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleAdminProductWriteResponse(res);
+}
