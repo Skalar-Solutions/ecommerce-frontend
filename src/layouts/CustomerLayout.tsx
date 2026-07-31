@@ -11,8 +11,8 @@ function CustomerLayout() {
   const { isLoggedIn, email, logout } = useAuth();
   const navigate = useNavigate();
 
-  const handleSignOut = () => {
-    logout();
+  const handleSignOut = async () => {
+    await logout();
     navigate("/");
   };
 
