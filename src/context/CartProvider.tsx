@@ -59,6 +59,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   };
 
+  const selectOnly = (productId: string) => {
+    setSelectedIds([productId]);
+  };
+
   const totalCount = calculateTotalCount(items);
   const totalPrice = calculateTotalPrice(items);
   const selectedItems = getSelectedItems(items, selectedIds);
@@ -75,6 +79,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         clearCart,
         toggleSelected,
         toggleSelectAll,
+        selectOnly,
         totalCount,
         totalPrice,
         selectedItems,

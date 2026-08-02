@@ -46,6 +46,20 @@ function OrderConfirmation() {
   const [error, setError] = useState<string | null>(order_id ? null : "Pesanan tidak ditemukan.");
 
   useEffect(() => {
+    // Flow pembayaran udah nyampe titik akhir (sukses/gagal/pending via
+    // redirect Xendit) - hapus flag "pending payment" punya Checkout.tsx
+    // biar gak nyangkut nawarin retry buat order yang udah kelar ini.
+    try {
+      const raw = sessionStorage.getItem("satuklik_pending_payment");
+      if (raw && (JSON.parse(raw) as { orderId?: string }).orderId === order_id) {
+        sessionStorage.removeItem("satuklik_pending_payment");
+      }
+    } catch {
+      // ignore malformed sessionStorage value
+    }
+  }, [order_id]);
+
+  useEffect(() => {
     if (!order_id) return;
 
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching order data on mount, this IS the external sync

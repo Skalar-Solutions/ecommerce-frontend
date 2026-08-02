@@ -16,6 +16,7 @@ interface StatusDropdownProps<T extends string> {
   onChange: (value: T) => void;
   width?: string;
   align?: "left" | "right";
+  disabled?: boolean;
 }
 
 function StatusDropdown<T extends string>({
@@ -24,6 +25,7 @@ function StatusDropdown<T extends string>({
   onChange,
   width = "110px",
   align = "left",
+  disabled = false,
 }: StatusDropdownProps<T>) {
   const [isOpen, setIsOpen] = useState(false);
   const current = options.find((option) => option.value === value) ?? options[0];
@@ -32,7 +34,7 @@ function StatusDropdown<T extends string>({
   return (
     <div style={{ position: "relative", display: "inline-flex" }}>
       <button
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={() => !disabled && setIsOpen((prev) => !prev)}
         style={{
           display: "flex",
           alignItems: "center",
@@ -46,7 +48,8 @@ function StatusDropdown<T extends string>({
           fontFamily: fontFamily.heading,
           fontWeight: 600,
           fontSize: "12px",
-          cursor: "pointer",
+          cursor: disabled ? "not-allowed" : "pointer",
+          opacity: disabled ? 0.6 : 1,
           backgroundColor: current.backgroundColor,
           color: current.color,
         }}

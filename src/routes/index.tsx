@@ -1,6 +1,7 @@
 import { createBrowserRouter } from "react-router-dom";
 
 import Home from "../pages/Home/Home";
+import SearchResults from "../pages/SearchResults/SearchResults";
 import ProductDetail from "../pages/ProductDetail/ProductDetail";
 import Cart from "../pages/Cart/Cart";
 import Login from "../pages/Login/Login";
@@ -20,6 +21,7 @@ const router = createBrowserRouter([
     element: <CustomerLayout />,
     children: [
       { path: "/", element: <Home /> },
+      { path: "/search", element: <SearchResults /> },
       { path: "/product/:id", element: <ProductDetail /> },
       { path: "/cart", element: <Cart /> },
       { path: "/login", element: <Login /> },

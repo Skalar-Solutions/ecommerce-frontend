@@ -47,6 +47,29 @@ const inputStyle: CSSProperties = {
   fontSize: "14px",
 };
 
+// Dipakai buat inget invoice yang lagi jalan kalau user balik ke /checkout
+// (misal nutup tab Xendit / klik back) sebelum payment kelar - biar bisa
+// ditawarin retry, bukan langsung ke-redirect ke cart kosong tanpa penjelasan.
+const PENDING_PAYMENT_KEY = "satuklik_pending_payment";
+
+interface PendingPayment {
+  orderId: string;
+  invoiceUrl: string;
+}
+
+function readPendingPayment(): PendingPayment | null {
+  try {
+    const raw = sessionStorage.getItem(PENDING_PAYMENT_KEY);
+    return raw ? (JSON.parse(raw) as PendingPayment) : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearPendingPayment() {
+  sessionStorage.removeItem(PENDING_PAYMENT_KEY);
+}
+
 function Checkout() {
   const { selectedItems: items, selectedTotalPrice: totalPrice, clearCart } = useCart();
   const { email, isLoggedIn, isLoading } = useAuth();
@@ -55,12 +78,91 @@ function Checkout() {
   const [form, setForm] = useState<ShippingForm>(emptyForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [pendingPayment, setPendingPayment] = useState<PendingPayment | null>(readPendingPayment);
 
   useEffect(() => {
     if (!isLoading && !isLoggedIn) {
       navigate("/login", { state: { redirectTo: "/checkout" }, replace: true });
     }
   }, [isLoading, isLoggedIn, navigate]);
+
+  useEffect(() => {
+    // Chrome (dan browser lain) sering restore halaman ini dari bfcache pas
+    // user klik tombol Back dari Xendit, bukan full reload - artinya React
+    // gak remount, jadi state `pendingPayment` yang di-init sebelum submit
+    // (masih null) tetap nyangkut walau sessionStorage-nya udah keisi. Sync
+    // ulang dari sessionStorage tiap kali halaman ini "muncul lagi" biar gak
+    // salah nampilin cart kosong padahal ada payment yang belum selesai.
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setPendingPayment(readPendingPayment());
+      }
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
+  const handleRetryPayment = () => {
+    if (!pendingPayment) return;
+    window.location.assign(pendingPayment.invoiceUrl);
+  };
+
+  const handleBackToCart = () => {
+    clearPendingPayment();
+    setPendingPayment(null);
+    navigate("/cart");
+  };
+
+  // User balik dari halaman Xendit (nutup tab, klik back, atau batal bayar)
+  // sebelum payment kelar - cart-nya udah kosong (di-clear pas invoice
+  // dibuat), jadi tawarin retry/back-to-cart dulu, bukan langsung nyasar ke
+  // halaman cart kosong tanpa konteks apa-apa.
+  if (pendingPayment) {
+    return (
+      <div style={{ maxWidth: "512px", margin: "0 auto", textAlign: "center", padding: spacing.xl }}>
+        <h1 style={{ fontFamily: fontFamily.heading, color: colors.foreground }}>
+          Pembayaran Belum Selesai
+        </h1>
+        <p style={{ color: colors.mutedForeground }}>
+          Sepertinya kamu keluar dari halaman pembayaran sebelum selesai. Pesanan{" "}
+          <strong style={{ fontFamily: "'Consolas', monospace" }}>{pendingPayment.orderId}</strong>{" "}
+          masih menunggu pembayaran — kamu bisa coba bayar lagi atau kembali ke keranjang.
+        </p>
+        <div style={{ display: "flex", gap: spacing.sm, justifyContent: "center", marginTop: spacing.lg }}>
+          <button
+            onClick={handleRetryPayment}
+            style={{
+              padding: "12px 24px",
+              fontSize: "14px",
+              fontWeight: 600,
+              color: "#fff",
+              backgroundColor: colors.primary,
+              border: "none",
+              borderRadius: radius.sm,
+              cursor: "pointer",
+            }}
+          >
+            Coba Bayar Lagi
+          </button>
+          <button
+            onClick={handleBackToCart}
+            style={{
+              padding: "12px 24px",
+              fontSize: "14px",
+              fontWeight: 600,
+              color: colors.foreground,
+              backgroundColor: colors.card,
+              border: `1px solid ${colors.border}`,
+              borderRadius: radius.sm,
+              cursor: "pointer",
+            }}
+          >
+            Kembali ke Keranjang
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (items.length === 0) {
     return <Navigate to="/cart" replace />;
@@ -95,6 +197,9 @@ function Checkout() {
         postal_code: form.postal_code,
       });
       clearCart();
+      const pending: PendingPayment = { orderId: result.order_id, invoiceUrl: result.invoice_url };
+      sessionStorage.setItem(PENDING_PAYMENT_KEY, JSON.stringify(pending));
+      setPendingPayment(pending);
       window.location.assign(result.invoice_url);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {

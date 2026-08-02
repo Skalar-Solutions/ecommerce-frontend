@@ -5,6 +5,7 @@ import { Search, ArrowUpDown, ChevronDown, Eye } from "lucide-react";
 import {
   ApiError,
   getAdminOrders,
+  updateOrderFulfillmentStatus,
   type AdminOrderListItem,
   type FulfillmentStatus,
 } from "../../../lib/api";
@@ -13,12 +14,12 @@ import Pagination from "../../../components/Pagination";
 import StatusDropdown, { type StatusDropdownOption } from "../../../components/StatusDropdown";
 import emptyStateIllustration from "../../../assets/empty-state-illustration.svg";
 
-const PAGE_SIZE = 6;
+const PAGE_SIZE = 10;
 
 const STATUS_OPTIONS: StatusDropdownOption<FulfillmentStatus>[] = [
   { value: "pending", label: "Pending", backgroundColor: colors.warning, color: colors.warningForeground },
-  { value: "diproses", label: "Diproses", backgroundColor: colors.accent, color: colors.primary },
-  { value: "selesai", label: "Selesai", backgroundColor: colors.success, color: colors.successForeground },
+  { value: "diproses", label: "Processing", backgroundColor: colors.accent, color: colors.primary },
+  { value: "selesai", label: "Completed", backgroundColor: colors.success, color: colors.successForeground },
 ];
 
 type SortOption =
@@ -101,6 +102,8 @@ function AdminOrders() {
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [statusUpdateError, setStatusUpdateError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,12 +129,22 @@ function AdminOrders() {
     };
   }, []);
 
-  // Update status di sini masih lokal (cosmetic) - belum persist ke BE.
-  // Wiring PATCH /admin/orders/:order_id/status itu scope SKA-59.
-  const handleStatusChange = (orderId: string, status: FulfillmentStatus) => {
-    setOrders((prev) =>
-      prev.map((order) => (order.order_id === orderId ? { ...order, fulfillment_status: status } : order))
-    );
+  const handleStatusChange = async (orderId: string, status: FulfillmentStatus) => {
+    setUpdatingOrderId(orderId);
+    setStatusUpdateError(null);
+
+    try {
+      const updated = await updateOrderFulfillmentStatus(orderId, status);
+      setOrders((prev) =>
+        prev.map((order) => (order.order_id === orderId ? updated : order))
+      );
+    } catch (error) {
+      setStatusUpdateError(
+        error instanceof ApiError ? error.message : "Gagal mengubah status order."
+      );
+    } finally {
+      setUpdatingOrderId(null);
+    }
   };
 
   const query = searchQuery.trim().toLowerCase();
@@ -181,6 +194,38 @@ function AdminOrders() {
       >
         Orders
       </h1>
+
+      {statusUpdateError && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: spacing.md,
+            padding: "10px 16px",
+            marginBottom: spacing.lg,
+            borderRadius: radius.md,
+            backgroundColor: colors.danger,
+            color: colors.dangerForeground,
+            fontFamily: fontFamily.heading,
+            fontSize: "14px",
+          }}
+        >
+          <span>{statusUpdateError}</span>
+          <button
+            onClick={() => setStatusUpdateError(null)}
+            style={{
+              background: "none",
+              border: "none",
+              color: colors.dangerForeground,
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            Tutup
+          </button>
+        </div>
+      )}
 
       <div style={{ display: "flex", gap: "12px", marginBottom: spacing.lg }}>
         <div style={{ position: "relative", flex: 1 }}>
@@ -361,6 +406,7 @@ function AdminOrders() {
                       options={STATUS_OPTIONS}
                       onChange={(status) => handleStatusChange(order.order_id, status)}
                       align="right"
+                      disabled={updatingOrderId === order.order_id}
                     />
                   </td>
                   <td style={tdStyle}>

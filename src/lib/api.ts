@@ -85,6 +85,7 @@ export interface ProductListItem {
   name: string;
   price: number;
   stock_qty: number;
+  category: string | null;
 }
 
 export type ProductSortOption = "newest" | "oldest" | "price_asc" | "price_desc";
@@ -108,6 +109,7 @@ export interface ProductDetailResponse {
   price: number;
   description: string;
   stock_qty: number;
+  category: string | null;
 }
 
 export async function getProduct(id: string): Promise<ProductDetailResponse> {
@@ -126,6 +128,7 @@ export interface OrderItem {
   price: number;
   qty: number;
   subtotal: number;
+  thumbnail_url: string;
 }
 
 export interface ShippingInfo {
@@ -142,6 +145,7 @@ export type PaymentStatus = "pending" | "paid" | "failed";
 export interface GetOrderResponse {
   order_id: string;
   payment_status: PaymentStatus;
+  fulfillment_status: FulfillmentStatus;
   order_summary: {
     items: OrderItem[];
     shipping_info: ShippingInfo;
@@ -173,6 +177,7 @@ export interface AdminProduct {
   description: string;
   stock_qty: number;
   image_url: string | null;
+  category: string | null;
 }
 
 export async function getAdminProducts(): Promise<AdminProduct[]> {
@@ -199,6 +204,7 @@ export interface AdminProductWritePayload {
   description: string;
   stock_qty: number;
   image_url: string | null;
+  category: string | null;
 }
 
 async function handleAdminProductWriteResponse(res: Response): Promise<AdminProduct> {
@@ -288,6 +294,34 @@ export async function getAdminOrders(): Promise<AdminOrderListItem[]> {
   }
   if (!res.ok) {
     throw new ApiError(res.status, `Failed to fetch admin orders (status ${res.status})`);
+  }
+
+  return res.json();
+}
+
+export async function updateOrderFulfillmentStatus(
+  orderId: string,
+  status: FulfillmentStatus
+): Promise<AdminOrderListItem> {
+  const res = await fetch(`${API_BASE_URL}/admin/orders/${orderId}/status`, {
+    method: "PATCH",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fulfillment_status: status }),
+  });
+
+  if (res.status === 401) {
+    throw new ApiError(401, "Sesi Anda sudah berakhir. Silakan login ulang.");
+  }
+  if (res.status === 403) {
+    throw new ApiError(403, "Anda tidak memiliki akses untuk mengubah status order.");
+  }
+  if (res.status === 404) {
+    throw new ApiError(404, "Order tidak ditemukan — mungkin sudah dihapus di sesi lain.");
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new ApiError(res.status, body?.message ?? `Failed to update order status (status ${res.status})`);
   }
 
   return res.json();

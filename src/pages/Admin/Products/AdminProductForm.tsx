@@ -29,6 +29,7 @@ interface ProductFormState {
   description: string;
   stock_qty: string;
   image_url: string;
+  category: string;
 }
 
 interface FormErrors {
@@ -45,6 +46,7 @@ const emptyFormState: ProductFormState = {
   description: "",
   stock_qty: "",
   image_url: "",
+  category: "",
 };
 
 function validateName(value: string): string | undefined {
@@ -153,6 +155,7 @@ function AdminProductForm() {
           description: existing.description,
           stock_qty: String(existing.stock_qty),
           image_url: existing.image_url ?? "",
+          category: existing.category ?? "",
         });
       })
       .catch((error) => {
@@ -200,12 +203,14 @@ function AdminProductForm() {
     if (Object.values(nextErrors).some(Boolean)) return;
 
     const trimmedImageUrl = form.image_url.trim();
+    const trimmedCategory = form.category.trim();
     const payload: AdminProductWritePayload = {
       name: form.name,
       price: Number(form.price) || 0,
       description: form.description,
       stock_qty: Number(form.stock_qty) || 0,
       image_url: trimmedImageUrl || null,
+      category: trimmedCategory || null,
     };
 
     setSubmitError(null);
@@ -283,6 +288,14 @@ function AdminProductForm() {
               placeholder="e.g. Premium Wireless Headphones"
               error={errors.name}
               required
+            />
+
+            <TextInput
+              label="Category"
+              type="text"
+              value={form.category}
+              onChange={handleFieldChange("category")}
+              placeholder="e.g. Electronics, Apparel, Accessories"
             />
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>

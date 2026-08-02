@@ -1,29 +1,34 @@
 import { Link, useParams } from "react-router-dom";
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { ArrowLeft, ChevronRight, CheckCircle2, RefreshCw, Clock } from "lucide-react";
 
-import { adminOrders } from "../../../data/adminOrders";
-import type { FulfillmentStatus } from "../../../types/adminOrder";
+import {
+  ApiError,
+  getOrder,
+  updateOrderFulfillmentStatus,
+  type FulfillmentStatus,
+  type GetOrderResponse,
+} from "../../../lib/api";
 import { colors, fontFamily, radius, spacing } from "../../../styles/theme";
 import Card from "../../../components/Card";
 import StatusDropdown, { type StatusDropdownOption } from "../../../components/StatusDropdown";
 
 const STATUS_OPTIONS: StatusDropdownOption<FulfillmentStatus>[] = [
   { value: "pending", label: "Pending", backgroundColor: colors.warning, color: colors.warningForeground },
-  { value: "processing", label: "Processing", backgroundColor: colors.accent, color: colors.primary },
-  { value: "completed", label: "Completed", backgroundColor: colors.success, color: colors.successForeground },
+  { value: "diproses", label: "Processing", backgroundColor: colors.accent, color: colors.primary },
+  { value: "selesai", label: "Completed", backgroundColor: colors.success, color: colors.successForeground },
 ];
 
 const STATUS_MESSAGE_COLOR: Record<FulfillmentStatus, string> = {
   pending: colors.warningForeground,
-  processing: colors.primary,
-  completed: "#16A34A",
+  diproses: colors.primary,
+  selesai: "#16A34A",
 };
 
 const STATUS_MESSAGE: Record<FulfillmentStatus, string> = {
-  pending: "Order is waiting to be processed.",
-  processing: "Order is being packed and prepared for shipment.",
-  completed: "Order completed.",
+  pending: "Order still pending",
+  diproses: "Order still processing",
+  selesai: "Order completed",
 };
 
 function formatPrice(price: number) {
@@ -46,10 +51,10 @@ const cardLabelStyle: CSSProperties = {
 
 function StatusIcon({ status }: { status: FulfillmentStatus }) {
   const color = STATUS_MESSAGE_COLOR[status];
-  if (status === "completed") {
+  if (status === "selesai") {
     return <CheckCircle2 size={15} color={color} strokeWidth={1.25} />;
   }
-  if (status === "processing") {
+  if (status === "diproses") {
     return <RefreshCw size={15} color={color} strokeWidth={1.25} />;
   }
   return <Clock size={15} color={color} strokeWidth={1.25} />;
@@ -57,18 +62,72 @@ function StatusIcon({ status }: { status: FulfillmentStatus }) {
 
 function AdminOrderDetail() {
   const { order_id } = useParams<{ order_id: string }>();
-  const order = adminOrders.find((o) => o.order_id === order_id);
-  const [status, setStatus] = useState<FulfillmentStatus | null>(order?.status ?? null);
 
-  if (!order || !status) {
+  const [order, setOrder] = useState<GetOrderResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [statusUpdateError, setStatusUpdateError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!order_id) return;
+    let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching order detail on mount, this IS the external sync
+    setIsLoading(true);
+    setLoadError(null);
+
+    getOrder(order_id)
+      .then((data) => {
+        if (!cancelled) setOrder(data);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setLoadError(error instanceof ApiError ? error.message : "Gagal memuat detail order.");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [order_id]);
+
+  const handleStatusChange = async (nextStatus: FulfillmentStatus) => {
+    if (!order_id) return;
+    setIsUpdatingStatus(true);
+    setStatusUpdateError(null);
+    try {
+      await updateOrderFulfillmentStatus(order_id, nextStatus);
+      setOrder((prev) => (prev ? { ...prev, fulfillment_status: nextStatus } : prev));
+    } catch (error) {
+      setStatusUpdateError(
+        error instanceof ApiError ? error.message : "Gagal mengubah status order."
+      );
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <p style={{ textAlign: "center", color: colors.mutedForeground, padding: spacing.xl }}>
+        Memuat order...
+      </p>
+    );
+  }
+
+  if (loadError || !order) {
     return (
       <div>
         <h1>Order Detail</h1>
-        <p>Order tidak ditemukan.</p>
+        <p>{loadError ?? "Order tidak ditemukan."}</p>
         <Link to="/admin/orders">← Kembali ke Orders</Link>
       </div>
     );
   }
+
+  const status = order.fulfillment_status;
 
   return (
     <div>
@@ -121,7 +180,7 @@ function AdminOrderDetail() {
                 color: colors.foreground,
               }}
             >
-              {order.customer_name}
+              {order.order_summary.shipping_info.full_name}
             </p>
             <p
               style={{
@@ -133,7 +192,7 @@ function AdminOrderDetail() {
                 color: colors.mutedForeground,
               }}
             >
-              {order.customer_email}
+              {order.order_summary.shipping_info.email}
             </p>
             <p
               style={{
@@ -144,7 +203,7 @@ function AdminOrderDetail() {
                 color: colors.mutedForeground,
               }}
             >
-              {order.customer_phone}
+              {order.order_summary.shipping_info.phone_number}
             </p>
           </Card>
 
@@ -160,7 +219,7 @@ function AdminOrderDetail() {
                 color: colors.iconDefault,
               }}
             >
-              {order.shipping_address}
+              {order.order_summary.shipping_info.shipping_address}
             </p>
             <p
               style={{
@@ -171,14 +230,14 @@ function AdminOrderDetail() {
                 color: colors.iconDefault,
               }}
             >
-              {order.shipping_city}, {order.shipping_postal_code}
+              {order.order_summary.shipping_info.city}, {order.order_summary.shipping_info.postal_code}
             </p>
           </Card>
         </div>
 
         <Card style={{ padding: "20px", marginTop: spacing.lg }}>
           <p style={cardLabelStyle}>Ordered Product</p>
-          {order.items.map((item, index) => (
+          {order.order_summary.items.map((item, index) => (
             <div
               key={index}
               style={{ display: "flex", gap: "16px", alignItems: "flex-start", marginTop: "16px" }}
@@ -195,7 +254,7 @@ function AdminOrderDetail() {
               >
                 <img
                   src={item.thumbnail_url}
-                  alt={item.product_name}
+                  alt={item.name}
                   style={{ width: "100%", height: "100%", objectFit: "cover" }}
                 />
               </div>
@@ -209,7 +268,7 @@ function AdminOrderDetail() {
                     color: colors.foreground,
                   }}
                 >
-                  {item.product_name}
+                  {item.name}
                 </p>
                 <p
                   style={{
@@ -243,7 +302,12 @@ function AdminOrderDetail() {
         <Card style={{ padding: "20px", marginTop: spacing.lg }}>
           <p style={cardLabelStyle}>Order Status</p>
           <div style={{ display: "flex", alignItems: "center", gap: "16px", marginTop: "16px" }}>
-            <StatusDropdown value={status} options={STATUS_OPTIONS} onChange={setStatus} />
+            <StatusDropdown
+              value={status}
+              options={STATUS_OPTIONS}
+              onChange={handleStatusChange}
+              disabled={isUpdatingStatus}
+            />
 
             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
               <StatusIcon status={status} />
@@ -259,6 +323,11 @@ function AdminOrderDetail() {
               </span>
             </div>
           </div>
+          {statusUpdateError && (
+            <p style={{ margin: 0, marginTop: spacing.sm, color: colors.dangerForeground, fontSize: "14px" }}>
+              {statusUpdateError}
+            </p>
+          )}
         </Card>
       </div>
     </div>

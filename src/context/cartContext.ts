@@ -11,6 +11,7 @@ export interface CartContextValue {
   clearCart: () => void;
   toggleSelected: (productId: string) => void;
   toggleSelectAll: () => void;
+  selectOnly: (productId: string) => void;
   totalCount: number;
   totalPrice: number;
   selectedItems: CartItem[];

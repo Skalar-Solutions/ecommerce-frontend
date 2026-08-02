@@ -10,14 +10,13 @@ interface PaginationProps {
 }
 
 function buildPageList(current: number, total: number): (number | "ellipsis")[] {
-  if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
-  const pages: (number | "ellipsis")[] = [1];
-  if (current > 3) pages.push("ellipsis");
-  const start = Math.max(2, current - 1);
-  const end = Math.min(total - 1, current + 1);
-  for (let p = start; p <= end; p++) pages.push(p);
-  if (current < total - 2) pages.push("ellipsis");
-  pages.push(total);
+  if (total <= 3) return Array.from({ length: total }, (_, i) => i + 1);
+
+  const start = Math.min(Math.max(current - 1, 1), total - 2);
+  const pages: (number | "ellipsis")[] = [];
+  if (start > 1) pages.push("ellipsis");
+  pages.push(start, start + 1, start + 2);
+  if (start + 2 < total) pages.push("ellipsis");
   return pages;
 }
 
