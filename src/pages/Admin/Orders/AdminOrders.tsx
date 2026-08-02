@@ -1,28 +1,44 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { Search, ArrowUpDown, ChevronDown, Eye } from "lucide-react";
 
-import { adminOrders as initialOrders } from "../../../data/adminOrders";
-import type { AdminOrder, FulfillmentStatus } from "../../../types/adminOrder";
+import {
+  ApiError,
+  getAdminOrders,
+  updateOrderFulfillmentStatus,
+  type AdminOrderListItem,
+  type FulfillmentStatus,
+} from "../../../lib/api";
 import { colors, fontFamily, radius, spacing } from "../../../styles/theme";
 import Pagination from "../../../components/Pagination";
 import StatusDropdown, { type StatusDropdownOption } from "../../../components/StatusDropdown";
+import emptyStateIllustration from "../../../assets/empty-state-illustration.svg";
 
-const PAGE_SIZE = 6;
+const PAGE_SIZE = 10;
 
 const STATUS_OPTIONS: StatusDropdownOption<FulfillmentStatus>[] = [
   { value: "pending", label: "Pending", backgroundColor: colors.warning, color: colors.warningForeground },
-  { value: "processing", label: "Processing", backgroundColor: colors.accent, color: colors.primary },
-  { value: "completed", label: "Completed", backgroundColor: colors.success, color: colors.successForeground },
+  { value: "diproses", label: "Processing", backgroundColor: colors.accent, color: colors.primary },
+  { value: "selesai", label: "Completed", backgroundColor: colors.success, color: colors.successForeground },
 ];
 
-type SortOption = "newest" | "oldest" | "total_desc" | "total_asc";
+type SortOption =
+  | "none"
+  | "name_asc"
+  | "name_desc"
+  | "total_asc"
+  | "total_desc"
+  | "date_asc"
+  | "date_desc";
 
 const SORT_OPTIONS: { value: SortOption; label: string }[] = [
-  { value: "newest", label: "Newest" },
-  { value: "oldest", label: "Oldest" },
-  { value: "total_desc", label: "Total high-low" },
+  { value: "none", label: "None" },
+  { value: "name_asc", label: "Name a-z" },
+  { value: "name_desc", label: "Name z-a" },
   { value: "total_asc", label: "Total low-high" },
+  { value: "total_desc", label: "Total high-low" },
+  { value: "date_asc", label: "Date early-late" },
+  { value: "date_desc", label: "Date late-early" },
 ];
 
 function formatPrice(price: number) {
@@ -79,16 +95,56 @@ const toolbarFieldBase: CSSProperties = {
 };
 
 function AdminOrders() {
-  const [orders, setOrders] = useState<AdminOrder[]>(initialOrders);
+  const [orders, setOrders] = useState<AdminOrderListItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [sortBy, setSortBy] = useState<SortOption>("newest");
+  const [sortBy, setSortBy] = useState<SortOption>("none");
   const [isSortOpen, setIsSortOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [statusUpdateError, setStatusUpdateError] = useState<string | null>(null);
 
-  const handleStatusChange = (orderId: string, status: FulfillmentStatus) => {
-    setOrders((prev) =>
-      prev.map((order) => (order.order_id === orderId ? { ...order, status } : order))
-    );
+  useEffect(() => {
+    let cancelled = false;
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching admin orders on mount, this IS the external sync
+    setIsLoading(true);
+    setLoadError(null);
+
+    getAdminOrders()
+      .then((data) => {
+        if (!cancelled) setOrders(data);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setLoadError(error instanceof ApiError ? error.message : "Gagal memuat data order.");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleStatusChange = async (orderId: string, status: FulfillmentStatus) => {
+    setUpdatingOrderId(orderId);
+    setStatusUpdateError(null);
+
+    try {
+      const updated = await updateOrderFulfillmentStatus(orderId, status);
+      setOrders((prev) =>
+        prev.map((order) => (order.order_id === orderId ? updated : order))
+      );
+    } catch (error) {
+      setStatusUpdateError(
+        error instanceof ApiError ? error.message : "Gagal mengubah status order."
+      );
+    } finally {
+      setUpdatingOrderId(null);
+    }
   };
 
   const query = searchQuery.trim().toLowerCase();
@@ -102,14 +158,21 @@ function AdminOrders() {
     })
     .sort((a, b) => {
       switch (sortBy) {
-        case "oldest":
-          return a.created_at.localeCompare(b.created_at);
-        case "total_desc":
-          return b.total - a.total;
+        case "name_asc":
+          return a.customer_name.localeCompare(b.customer_name);
+        case "name_desc":
+          return b.customer_name.localeCompare(a.customer_name);
         case "total_asc":
           return a.total - b.total;
-        default:
+        case "total_desc":
+          return b.total - a.total;
+        case "date_asc":
+          return a.created_at.localeCompare(b.created_at);
+        case "date_desc":
           return b.created_at.localeCompare(a.created_at);
+        default:
+          // Default order dari API udah created_at DESC (terbaru di atas).
+          return 0;
       }
     });
 
@@ -131,6 +194,38 @@ function AdminOrders() {
       >
         Orders
       </h1>
+
+      {statusUpdateError && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: spacing.md,
+            padding: "10px 16px",
+            marginBottom: spacing.lg,
+            borderRadius: radius.md,
+            backgroundColor: colors.danger,
+            color: colors.dangerForeground,
+            fontFamily: fontFamily.heading,
+            fontSize: "14px",
+          }}
+        >
+          <span>{statusUpdateError}</span>
+          <button
+            onClick={() => setStatusUpdateError(null)}
+            style={{
+              background: "none",
+              border: "none",
+              color: colors.dangerForeground,
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            Tutup
+          </button>
+        </div>
+      )}
 
       <div style={{ display: "flex", gap: "12px", marginBottom: spacing.lg }}>
         <div style={{ position: "relative", flex: 1 }}>
@@ -226,19 +321,17 @@ function AdminOrders() {
       <div style={cardStyle}>
         <table style={{ width: "100%", tableLayout: "fixed", borderCollapse: "collapse" }}>
           <colgroup>
-            <col style={{ width: "13%" }} />
-            <col style={{ width: "15%" }} />
-            <col style={{ width: "22%" }} />
-            <col style={{ width: "13%" }} />
-            <col style={{ width: "14%" }} />
-            <col style={{ width: "13%" }} />
+            <col style={{ width: "18%" }} />
+            <col style={{ width: "24%" }} />
+            <col style={{ width: "16%" }} />
+            <col style={{ width: "16%" }} />
+            <col style={{ width: "16%" }} />
             <col style={{ width: "10%" }} />
           </colgroup>
           <thead>
             <tr>
               <th style={{ ...thStyle, borderTopLeftRadius: radius.lg }}>ORDER ID</th>
               <th style={thStyle}>CUSTOMER</th>
-              <th style={thStyle}>PRODUCT</th>
               <th style={thStyle}>TOTAL</th>
               <th style={thStyle}>DATE</th>
               <th style={thStyle}>STATUS</th>
@@ -246,31 +339,60 @@ function AdminOrders() {
             </tr>
           </thead>
           <tbody>
-            {pageOrders.map((order) => {
-              const productLabel =
-                order.items.length > 1
-                  ? `${order.items[0].product_name} +${order.items.length - 1} lainnya`
-                  : order.items[0]?.product_name;
-
-              return (
+            {isLoading ? (
+              <tr>
+                <td colSpan={6} style={{ padding: "64px 24px", textAlign: "center", color: colors.mutedForeground }}>
+                  Memuat order...
+                </td>
+              </tr>
+            ) : loadError ? (
+              <tr>
+                <td colSpan={6} style={{ padding: "64px 24px", textAlign: "center", color: colors.dangerForeground }}>
+                  {loadError}
+                </td>
+              </tr>
+            ) : pageOrders.length === 0 ? (
+              <tr>
+                <td colSpan={6} style={{ padding: "64px 24px" }}>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                    <img src={emptyStateIllustration} alt="" style={{ width: "217px", height: "217px" }} />
+                    <h2
+                      style={{
+                        margin: 0,
+                        marginTop: "8px",
+                        fontFamily: fontFamily.heading,
+                        fontWeight: 700,
+                        fontSize: "25px",
+                        color: colors.primary,
+                      }}
+                    >
+                      No Orders Yet
+                    </h2>
+                    <p
+                      style={{
+                        margin: 0,
+                        marginTop: "8px",
+                        maxWidth: "614px",
+                        textAlign: "center",
+                        fontFamily: fontFamily.heading,
+                        fontWeight: 400,
+                        fontSize: "18px",
+                        color: colors.mutedForeground,
+                      }}
+                    >
+                      Orders will appear here once customers start placing them.
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              pageOrders.map((order) => (
                 <tr key={order.order_id}>
                   <td style={{ ...tdStyle, fontFamily: "'Consolas', monospace", color: colors.primary }}>
                     {order.order_id}
                   </td>
                   <td style={{ ...tdStyle, fontWeight: 400, color: colors.foreground }}>
                     {order.customer_name}
-                  </td>
-                  <td
-                    style={{
-                      ...tdStyle,
-                      fontWeight: 400,
-                      color: colors.iconDefault,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {productLabel}
                   </td>
                   <td style={{ ...tdStyle, fontWeight: 600, color: colors.foreground }}>
                     {formatPrice(order.total)}
@@ -280,10 +402,11 @@ function AdminOrders() {
                   </td>
                   <td style={tdStyle}>
                     <StatusDropdown
-                      value={order.status}
+                      value={order.fulfillment_status}
                       options={STATUS_OPTIONS}
                       onChange={(status) => handleStatusChange(order.order_id, status)}
                       align="right"
+                      disabled={updatingOrderId === order.order_id}
                     />
                   </td>
                   <td style={tdStyle}>
@@ -307,8 +430,8 @@ function AdminOrders() {
                     </Link>
                   </td>
                 </tr>
-              );
-            })}
+              ))
+            )}
           </tbody>
         </table>
       </div>

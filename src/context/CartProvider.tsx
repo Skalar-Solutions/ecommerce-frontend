@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import type { CartItem } from "../types/cart";
 import { CartContext } from "./cartContext";
+import { calculateTotalCount, calculateTotalPrice, getSelectedItems } from "../domain/cart/calculations";
+import { addItemToCart, removeItemFromCart, updateItemQty as updateItemQtyInCart } from "../domain/cart/mutations";
 
 const STORAGE_KEY = "satuklik_cart";
 
@@ -25,31 +27,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items]);
 
   const addItem = (newItem: CartItem) => {
-    setItems((prev) => {
-      const existing = prev.find((item) => item.product_id === newItem.product_id);
-      if (existing) {
-        return prev.map((item) =>
-          item.product_id === newItem.product_id
-            ? { ...item, qty: item.qty + newItem.qty }
-            : item
-        );
-      }
-      return [...prev, newItem];
-    });
+    setItems((prev) => addItemToCart(prev, newItem));
     setSelectedIds((prev) =>
       prev.includes(newItem.product_id) ? prev : [...prev, newItem.product_id]
     );
   };
 
   const updateQty = (productId: string, qty: number) => {
-    setItems((prev) =>
-      prev.map((item) => (item.product_id === productId ? { ...item, qty } : item))
-    );
+    setItems((prev) => updateItemQtyInCart(prev, productId, qty));
   };
 
   const removeItem = (productId: string) => {
-    setItems((prev) => prev.filter((item) => item.product_id !== productId));
+    setItems((prev) => removeItemFromCart(prev, productId));
     setSelectedIds((prev) => prev.filter((id) => id !== productId));
+  };
+
+  const clearCart = () => {
+    setItems([]);
+    setSelectedIds([]);
   };
 
   const toggleSelected = (productId: string) => {
@@ -64,10 +59,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   };
 
-  const totalCount = items.reduce((sum, item) => sum + item.qty, 0);
-  const totalPrice = items.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const selectedItems = items.filter((item) => selectedIds.includes(item.product_id));
-  const selectedTotalPrice = selectedItems.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const selectOnly = (productId: string) => {
+    setSelectedIds([productId]);
+  };
+
+  const totalCount = calculateTotalCount(items);
+  const totalPrice = calculateTotalPrice(items);
+  const selectedItems = getSelectedItems(items, selectedIds);
+  const selectedTotalPrice = calculateTotalPrice(selectedItems);
 
   return (
     <CartContext.Provider
@@ -77,8 +76,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         addItem,
         updateQty,
         removeItem,
+        clearCart,
         toggleSelected,
         toggleSelectAll,
+        selectOnly,
         totalCount,
         totalPrice,
         selectedItems,

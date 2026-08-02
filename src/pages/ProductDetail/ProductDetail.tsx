@@ -1,11 +1,11 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { Link, useParams } from "react-router-dom";
-import { ShieldCheck, ShoppingBag } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ShieldCheck, ShoppingBag, ShoppingCart } from "lucide-react";
 
-import { getProductById, products } from "../../data/products";
-import ProductCard from "../../components/ProductCard";
+import { getProduct, getProducts, type ProductDetailResponse, type ProductListItem } from "../../lib/api";
 import Badge from "../../components/Badge";
 import QuantityStepper from "../../components/QuantityStepper";
+import ProductCard from "../../components/ProductCard";
 import { useCart } from "../../context/useCart";
 import { colors, fontFamily, radius, spacing } from "../../styles/theme";
 
@@ -27,11 +27,41 @@ const badgeBase: CSSProperties = {
 
 function ProductDetail() {
   const { id } = useParams<{ id: string }>();
-  const product = id ? getProductById(id) : undefined;
-  const { addItem } = useCart();
+  const { addItem, selectOnly } = useCart();
+  const navigate = useNavigate();
 
+  const [product, setProduct] = useState<ProductDetailResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedQty, setSelectedQty] = useState(1);
   const [showAddedToast, setShowAddedToast] = useState(false);
+  const [relatedProducts, setRelatedProducts] = useState<ProductListItem[]>([]);
+
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching data on id change, this IS the external sync
+    setIsLoading(true);
+    setLoadError(null);
+
+    getProduct(id)
+      .then((data) => {
+        if (!cancelled) {
+          setProduct(data);
+          setSelectedQty(1);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError("Produk tidak ditemukan.");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
   useEffect(() => {
     if (!showAddedToast) return;
@@ -39,25 +69,70 @@ function ProductDetail() {
     return () => clearTimeout(timer);
   }, [showAddedToast]);
 
-  if (!product) {
-    return <h1>Produk tidak ditemukan</h1>;
+  useEffect(() => {
+    if (!product?.category) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing stale related products when there's no category to match against
+      setRelatedProducts([]);
+      return;
+    }
+    let cancelled = false;
+
+    getProducts()
+      .then((data) => {
+        if (cancelled) return;
+        const related = data
+          .filter((item) => item.category === product.category && item.product_id !== product.product_id)
+          .slice(0, 4);
+        setRelatedProducts(related);
+      })
+      .catch(() => {
+        if (!cancelled) setRelatedProducts([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [product?.category, product?.product_id]);
+
+  if (isLoading) {
+    return (
+      <p style={{ textAlign: "center", color: colors.mutedForeground, padding: spacing.xl }}>
+        Memuat produk...
+      </p>
+    );
+  }
+
+  if (loadError || !product) {
+    return (
+      <p style={{ textAlign: "center", color: colors.dangerForeground, padding: spacing.xl }}>
+        {loadError ?? "Produk tidak ditemukan."}
+      </p>
+    );
   }
 
   const isOutOfStock = product.stock_qty === 0;
-
-  const relatedProducts = products
-    .filter((p) => p.category === product.category && p.product_id !== product.product_id)
-    .slice(0, 4);
 
   const handleAddToCart = () => {
     addItem({
       product_id: product.product_id,
       name: product.name,
-      thumbnail_url: product.thumbnail_url,
+      thumbnail_url: product.images[0] ?? "",
       price: product.price,
       qty: selectedQty,
     });
     setShowAddedToast(true);
+  };
+
+  const handleBuyNow = () => {
+    addItem({
+      product_id: product.product_id,
+      name: product.name,
+      thumbnail_url: product.images[0] ?? "",
+      price: product.price,
+      qty: selectedQty,
+    });
+    selectOnly(product.product_id);
+    navigate("/checkout");
   };
 
   return (
@@ -82,28 +157,15 @@ function ProductDetail() {
               objectFit: "cover",
             }}
           />
-          <div style={{ display: "flex", gap: spacing.sm, marginTop: spacing.sm }}>
-            {product.images.map((src) => (
-              <img
-                key={src}
-                src={src}
-                alt={product.name}
-                style={{
-                  width: "64px",
-                  height: "64px",
-                  borderRadius: radius.sm,
-                  objectFit: "cover",
-                }}
-              />
-            ))}
-          </div>
         </div>
 
         <div style={{ flex: "1 1 360px" }}>
           <div style={{ display: "flex", gap: spacing.sm }}>
-            <span style={{ ...badgeBase, backgroundColor: colors.muted, color: colors.mutedForeground }}>
-              {product.category}
-            </span>
+            {product.category && (
+              <Badge variant="primary" style={badgeBase}>
+                {product.category}
+              </Badge>
+            )}
             {isOutOfStock ? (
               <Badge variant="danger" style={badgeBase}>
                 Out of Stock
@@ -156,7 +218,7 @@ function ProductDetail() {
           </div>
 
           <button
-            onClick={handleAddToCart}
+            onClick={handleBuyNow}
             disabled={isOutOfStock}
             style={{
               width: "100%",
@@ -182,6 +244,35 @@ function ProductDetail() {
                 Buy Now — {formatPrice(product.price * selectedQty)}
               </>
             )}
+          </button>
+
+          <button
+            onClick={handleAddToCart}
+            disabled={isOutOfStock}
+            style={{
+              boxSizing: "border-box",
+              width: "100%",
+              height: "54px",
+              marginTop: spacing.sm,
+              padding: "14px 28px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "8px",
+              backgroundColor: colors.card,
+              border: `1px solid ${colors.border}`,
+              borderRadius: "10px",
+              cursor: isOutOfStock ? "not-allowed" : "pointer",
+              opacity: isOutOfStock ? 0.6 : 1,
+              fontFamily: fontFamily.heading,
+              fontWeight: 600,
+              fontSize: "16px",
+              lineHeight: "24px",
+              color: colors.mutedForeground,
+            }}
+          >
+            <ShoppingCart size={19.99} color={colors.mutedForeground} strokeWidth={1.67} />
+            Tambah ke Keranjang
           </button>
 
           {showAddedToast && (
@@ -213,13 +304,14 @@ function ProductDetail() {
       </div>
 
       {relatedProducts.length > 0 && (
-        <div style={{ marginTop: "64px" }}>
+        <div style={{ marginTop: spacing.xl }}>
           <h2
             style={{
               fontFamily: fontFamily.heading,
               fontSize: "24px",
               fontWeight: 700,
               color: colors.foreground,
+              margin: `0 0 ${spacing.lg}`,
             }}
           >
             Related Products
@@ -229,11 +321,10 @@ function ProductDetail() {
               display: "grid",
               gridTemplateColumns: "repeat(4, 1fr)",
               gap: spacing.lg,
-              marginTop: spacing.lg,
             }}
           >
-            {relatedProducts.map((p) => (
-              <ProductCard key={p.product_id} product={p} />
+            {relatedProducts.map((related) => (
+              <ProductCard key={related.product_id} product={related} />
             ))}
           </div>
         </div>

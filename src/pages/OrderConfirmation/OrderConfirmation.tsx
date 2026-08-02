@@ -1,7 +1,10 @@
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { CheckCircle2, Package } from "lucide-react";
 
-import { getOrderById } from "../../data/orders";
-import type { Order, OrderStatus } from "../../types/order";
+import { ApiError, getOrder } from "../../lib/api";
+import type { GetOrderResponse } from "../../lib/api";
+import type { OrderStatus } from "../../types/order";
 import { colors, fontFamily, radius, spacing } from "../../styles/theme";
 
 function formatPrice(price: number) {
@@ -38,15 +41,62 @@ const STATUS_CONFIG: Record<
 
 function OrderConfirmation() {
   const { order_id } = useParams<{ order_id: string }>();
-  const order: Order | undefined = order_id ? getOrderById(order_id) : undefined;
+  const [order, setOrder] = useState<GetOrderResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(Boolean(order_id));
+  const [error, setError] = useState<string | null>(order_id ? null : "Pesanan tidak ditemukan.");
 
-  if (!order) {
+  useEffect(() => {
+    // Flow pembayaran udah nyampe titik akhir (sukses/gagal/pending via
+    // redirect Xendit) - hapus flag "pending payment" punya Checkout.tsx
+    // biar gak nyangkut nawarin retry buat order yang udah kelar ini.
+    try {
+      const raw = sessionStorage.getItem("satuklik_pending_payment");
+      if (raw && (JSON.parse(raw) as { orderId?: string }).orderId === order_id) {
+        sessionStorage.removeItem("satuklik_pending_payment");
+      }
+    } catch {
+      // ignore malformed sessionStorage value
+    }
+  }, [order_id]);
+
+  useEffect(() => {
+    if (!order_id) return;
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching order data on mount, this IS the external sync
+    setIsLoading(true);
+    setError(null);
+
+    getOrder(order_id)
+      .then((data) => {
+        setOrder(data);
+      })
+      .catch((err) => {
+        if (err instanceof ApiError) {
+          setError(err.message);
+        } else {
+          setError("Gagal memuat data pesanan. Silakan coba lagi.");
+        }
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
+  }, [order_id]);
+
+  if (isLoading) {
     return (
-      <div style={{ maxWidth: "560px", margin: "0 auto", textAlign: "center" }}>
+      <div style={{ maxWidth: "512px", margin: "0 auto", textAlign: "center", padding: spacing.xl }}>
+        <p style={{ color: colors.mutedForeground }}>Memuat data pesanan...</p>
+      </div>
+    );
+  }
+
+  if (error || !order) {
+    return (
+      <div style={{ maxWidth: "512px", margin: "0 auto", textAlign: "center" }}>
         <h1 style={{ fontFamily: fontFamily.heading, color: colors.foreground }}>
           Order Confirmation
         </h1>
-        <p style={{ color: colors.mutedForeground }}>Pesanan tidak ditemukan.</p>
+        <p style={{ color: colors.mutedForeground }}>{error || "Pesanan tidak ditemukan."}</p>
         <Link to="/" style={{ color: colors.primary }}>
           Kembali ke Beranda
         </Link>
@@ -54,64 +104,106 @@ function OrderConfirmation() {
     );
   }
 
-  const statusInfo = STATUS_CONFIG[order.status];
-  const total = order.items.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const statusInfo = STATUS_CONFIG[order.payment_status];
+  const shippingInfo = order.order_summary.shipping_info;
+  const total = order.order_summary.items.reduce((sum, item) => sum + item.subtotal, 0);
 
   return (
-    <div style={{ maxWidth: "560px", margin: "0 auto" }}>
+    <div style={{ maxWidth: "512px", margin: "0 auto" }}>
       <div
         style={{
           backgroundColor: colors.card,
-          borderRadius: radius.md,
+          border: `1.27px solid ${colors.border}`,
+          boxShadow: "0px 10px 15px rgba(15, 23, 42, 0.1)",
+          borderRadius: radius.lg,
           overflow: "hidden",
-          border: `1px solid ${colors.border}`,
         }}
       >
         <div
           style={{
             backgroundColor: colors.primary,
-            padding: `${spacing.xl} ${spacing.lg}`,
+            padding: "40px 32px",
             textAlign: "center",
             color: "#fff",
           }}
         >
           <div
             style={{
-              width: "56px",
-              height: "56px",
-              margin: `0 auto ${spacing.md}`,
-              borderRadius: "50%",
-              backgroundColor: "rgba(255,255,255,0.15)",
+              width: "64px",
+              height: "64px",
+              margin: "0 auto 16px",
+              borderRadius: radius.pill,
+              backgroundColor: "rgba(255,255,255,0.2)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontSize: "28px",
             }}
           >
-            ✓
+            <CheckCircle2 size={36} color="#FFFFFF" strokeWidth={2.5} />
           </div>
-          <h1 style={{ fontFamily: fontFamily.heading, margin: 0, fontSize: "24px" }}>
+          <h1
+            style={{
+              margin: 0,
+              fontFamily: fontFamily.heading,
+              fontWeight: 700,
+              fontSize: "24px",
+              lineHeight: "32px",
+            }}
+          >
             Order Placed!
           </h1>
-          <p style={{ margin: `${spacing.xs} 0 0`, opacity: 0.85 }}>
-            {statusInfo.subtitle(order.shipping_info.full_name)}
+          <p
+            style={{
+              margin: "4px 0 0",
+              fontFamily: fontFamily.heading,
+              fontWeight: 400,
+              fontSize: "14px",
+              lineHeight: "20px",
+              color: colors.primaryLightActive,
+            }}
+          >
+            {statusInfo.subtitle(shippingInfo.full_name)}
           </p>
         </div>
 
-        <div style={{ padding: spacing.lg }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ padding: "24px 32px", display: "flex", flexDirection: "column", gap: "20px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: spacing.md }}>
             <div>
-              <p style={{ margin: 0, fontSize: "14px", color: colors.mutedForeground, letterSpacing: "0.5px" }}>
+              <p
+                style={{
+                  margin: 0,
+                  fontFamily: fontFamily.heading,
+                  fontWeight: 500,
+                  fontSize: "12px",
+                  lineHeight: "16px",
+                  letterSpacing: "0.3px",
+                  textTransform: "uppercase",
+                  color: colors.mutedForeground,
+                }}
+              >
                 ORDER ID
               </p>
-              <p style={{ margin: 0, fontWeight: 700, color: colors.foreground }}>{order.order_id}</p>
+              <p
+                style={{
+                  margin: "2px 0 0",
+                  fontFamily: "'Consolas', monospace",
+                  fontSize: "16px",
+                  lineHeight: "24px",
+                  color: colors.foreground,
+                }}
+              >
+                {order.order_id}
+              </p>
             </div>
             <span
               style={{
-                padding: "4px 12px",
+                flexShrink: 0,
+                padding: "2px 10px",
                 borderRadius: radius.pill,
-                fontSize: "14px",
+                fontFamily: fontFamily.heading,
                 fontWeight: 600,
+                fontSize: "12px",
+                lineHeight: "16px",
                 backgroundColor: statusInfo.badgeBg,
                 color: statusInfo.badgeColor,
               }}
@@ -120,28 +212,90 @@ function OrderConfirmation() {
             </span>
           </div>
 
-          <hr style={{ border: "none", borderTop: `1px solid ${colors.border}`, margin: `${spacing.md} 0` }} />
+          <hr style={{ border: "none", borderTop: `1.27px solid ${colors.border}`, margin: 0 }} />
 
-          {order.items.map((item) => (
-            <div
-              key={item.product_id}
-              style={{ display: "flex", gap: spacing.sm, alignItems: "center", marginBottom: spacing.sm }}
+          <div style={{ display: "flex", flexDirection: "column", gap: spacing.md }}>
+            {order.order_summary.items.map((item, idx) => {
+              const thumbnailUrl =
+                "thumbnail_url" in item && typeof item.thumbnail_url === "string" ? item.thumbnail_url : null;
+
+              return (
+                <div key={idx} style={{ display: "flex", gap: spacing.md, alignItems: "flex-start" }}>
+                  <div
+                    style={{
+                      width: "56px",
+                      height: "56px",
+                      borderRadius: radius.md,
+                      backgroundColor: colors.muted,
+                      overflow: "hidden",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                  >
+                    {thumbnailUrl ? (
+                      <img
+                        src={thumbnailUrl}
+                        alt={item.name}
+                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                      />
+                    ) : (
+                      <Package size={24} color={colors.mutedForeground} />
+                    )}
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <p
+                      style={{
+                        margin: 0,
+                        fontFamily: fontFamily.heading,
+                        fontWeight: 600,
+                        fontSize: "14px",
+                        lineHeight: "20px",
+                        color: colors.foreground,
+                      }}
+                    >
+                      {item.name}
+                    </p>
+                    <p
+                      style={{
+                        margin: "2px 0 0",
+                        fontFamily: fontFamily.heading,
+                        fontSize: "14px",
+                        lineHeight: "20px",
+                        color: colors.mutedForeground,
+                      }}
+                    >
+                      Qty: {item.qty}
+                    </p>
+                    <p
+                      style={{
+                        margin: "4px 0 0",
+                        fontFamily: fontFamily.heading,
+                        fontWeight: 700,
+                        fontSize: "14px",
+                        lineHeight: "20px",
+                        color: colors.primary,
+                      }}
+                    >
+                      {formatPrice(item.price)}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {order.order_summary.items.length > 1 && (
+            <p
+              style={{
+                margin: 0,
+                textAlign: "right",
+                fontFamily: fontFamily.heading,
+                fontWeight: 700,
+                color: colors.foreground,
+              }}
             >
-              <img
-                src={item.thumbnail_url}
-                alt={item.name}
-                style={{ width: "56px", height: "56px", borderRadius: radius.sm, objectFit: "cover" }}
-              />
-              <div style={{ flex: 1 }}>
-                <p style={{ margin: 0, fontWeight: 600, color: colors.foreground }}>{item.name}</p>
-                <p style={{ margin: 0, fontSize: "14px", color: colors.mutedForeground }}>Qty: {item.qty}</p>
-                <p style={{ margin: 0, fontWeight: 700, color: colors.primary }}>{formatPrice(item.price)}</p>
-              </div>
-            </div>
-          ))}
-
-          {order.items.length > 1 && (
-            <p style={{ textAlign: "right", fontWeight: 700, color: colors.foreground, margin: `${spacing.sm} 0` }}>
               Total: {formatPrice(total)}
             </p>
           )}
@@ -149,38 +303,76 @@ function OrderConfirmation() {
           <div
             style={{
               backgroundColor: colors.background,
-              borderRadius: radius.sm,
+              borderRadius: radius.md,
               padding: spacing.md,
-              marginTop: spacing.md,
             }}
           >
-            <p style={{ margin: 0, fontSize: "14px", fontWeight: 700, color: colors.mutedForeground, letterSpacing: "0.5px" }}>
+            <p
+              style={{
+                margin: "0 0 10px",
+                fontFamily: fontFamily.heading,
+                fontWeight: 600,
+                fontSize: "12px",
+                lineHeight: "16px",
+                letterSpacing: "0.3px",
+                textTransform: "uppercase",
+                color: colors.foreground,
+              }}
+            >
               SHIPPING TO
             </p>
-            <p style={{ margin: `${spacing.xs} 0 0`, fontWeight: 600, color: colors.foreground }}>
-              {order.shipping_info.full_name}
+            <p
+              style={{
+                margin: 0,
+                fontFamily: fontFamily.heading,
+                fontSize: "14px",
+                lineHeight: "20px",
+                color: colors.iconDefault,
+              }}
+            >
+              {shippingInfo.full_name}
             </p>
-            <p style={{ margin: `${spacing.xs} 0 0`, color: colors.mutedForeground, fontSize: "14px" }}>
-              {order.shipping_info.shipping_address}, {order.shipping_info.city}{" "}
-              {order.shipping_info.postal_code}
+            <p
+              style={{
+                margin: "6px 0 0",
+                fontFamily: fontFamily.heading,
+                fontSize: "14px",
+                lineHeight: "20px",
+                color: colors.iconDefault,
+              }}
+            >
+              {shippingInfo.shipping_address}, {shippingInfo.city} {shippingInfo.postal_code}
             </p>
-            <p style={{ margin: `${spacing.xs} 0 0`, color: colors.mutedForeground, fontSize: "14px" }}>
-              {order.shipping_info.phone_number}
+            <p
+              style={{
+                margin: "6px 0 0",
+                fontFamily: fontFamily.heading,
+                fontSize: "14px",
+                lineHeight: "20px",
+                color: colors.iconDefault,
+              }}
+            >
+              {shippingInfo.phone_number}
             </p>
           </div>
 
           <Link
             to="/"
             style={{
-              display: "block",
-              textAlign: "center",
-              marginTop: spacing.lg,
-              padding: "14px",
+              minHeight: "52px",
+              padding: "14px 28px",
+              borderRadius: radius.md,
               backgroundColor: colors.primary,
-              color: "#fff",
-              borderRadius: radius.sm,
+              color: "#FFFFFF",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              textAlign: "center",
               textDecoration: "none",
+              fontFamily: fontFamily.heading,
               fontWeight: 600,
+              fontSize: "16px",
+              lineHeight: "24px",
             }}
           >
             Continue Shopping

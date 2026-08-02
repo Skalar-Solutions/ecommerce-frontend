@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { TrendingUp, Package, ShoppingCart, ChevronRight } from "lucide-react";
 import {
@@ -11,15 +11,20 @@ import {
   ResponsiveContainer,
   LabelList,
   Tooltip,
-  type TooltipProps,
+  type TooltipContentProps,
 } from "recharts";
 
-import { useProducts } from "../../../context/useProducts";
-import { adminOrders } from "../../../data/adminOrders";
-import type { FulfillmentStatus } from "../../../types/adminOrder";
+import {
+  ApiError,
+  getAdminOrders,
+  getAdminProducts,
+  type AdminOrderListItem,
+  type FulfillmentStatus,
+} from "../../../lib/api";
 import { colors, fontFamily, radius, spacing } from "../../../styles/theme";
 import Card from "../../../components/Card";
 import Badge from "../../../components/Badge";
+import emptyStateIllustration from "../../../assets/empty-state-illustration.svg";
 
 const revenueData = [
   { month: "Jan", value: 186 },
@@ -51,14 +56,14 @@ const popularProducts = [
 const maxPopularProductCount = Math.max(...popularProducts.map((item) => item.count));
 
 const STATUS_BADGE_VARIANT: Record<FulfillmentStatus, "success" | "warning" | "primary"> = {
-  completed: "success",
-  processing: "primary",
+  selesai: "success",
+  diproses: "primary",
   pending: "warning",
 };
 
 const STATUS_LABEL: Record<FulfillmentStatus, string> = {
-  completed: "Completed",
-  processing: "Processing",
+  selesai: "Completed",
+  diproses: "Processing",
   pending: "Pending",
 };
 
@@ -79,7 +84,7 @@ function formatRevenue(value: number) {
   }).format(value * 1000);
 }
 
-function RevenueTooltip({ active, payload, label }: TooltipProps<number, string>) {
+function RevenueTooltip({ active, payload, label }: TooltipContentProps) {
   if (!active || !payload || !payload.length) return null;
 
   return (
@@ -121,7 +126,7 @@ function RevenueTooltip({ active, payload, label }: TooltipProps<number, string>
   );
 }
 
-function OrdersCustomersTooltip({ active, payload, label }: TooltipProps<number, string>) {
+function OrdersCustomersTooltip({ active, payload, label }: TooltipContentProps) {
   if (!active || !payload || !payload.length) return null;
 
   const rows = [
@@ -226,12 +231,41 @@ const footerTextStyle = {
 };
 
 function AdminDashboard() {
-  const { products } = useProducts();
-  const pendingOrders = adminOrders.filter((order) => order.status === "pending").length;
-  const recentOrders = [...adminOrders]
+  const [productCount, setProductCount] = useState(0);
+  const [orders, setOrders] = useState<AdminOrderListItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [hoveredProduct, setHoveredProduct] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetching dashboard data on mount, this IS the external sync
+    setIsLoading(true);
+    setLoadError(null);
+
+    Promise.all([getAdminProducts(), getAdminOrders()])
+      .then(([products, adminOrders]) => {
+        if (cancelled) return;
+        setProductCount(products.length);
+        setOrders(adminOrders);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setLoadError(error instanceof ApiError ? error.message : "Gagal memuat data dashboard.");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const pendingOrders = orders.filter((order) => order.fulfillment_status === "pending").length;
+  const recentOrders = [...orders]
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .slice(0, 3);
-  const [hoveredProduct, setHoveredProduct] = useState<string | null>(null);
 
   return (
     <div>
@@ -274,7 +308,7 @@ function AdminDashboard() {
                     padding={{ left: 16, right: 16 }}
                     tick={{ fontFamily: fontFamily.body, fontSize: 12, fill: "#737373" }}
                   />
-                  <Tooltip content={<RevenueTooltip />} cursor={false} />
+                  <Tooltip content={RevenueTooltip} cursor={false} />
                   <Line
                     type="monotone"
                     dataKey="value"
@@ -336,7 +370,7 @@ function AdminDashboard() {
                     tickLine={false}
                     tick={{ fontFamily: fontFamily.body, fontSize: 12, fill: "#737373" }}
                   />
-                  <Tooltip content={<OrdersCustomersTooltip />} cursor={{ fill: "transparent" }} />
+                  <Tooltip content={OrdersCustomersTooltip} cursor={{ fill: "transparent" }} />
                   <Bar dataKey="orders" fill={colors.primary} radius={[4, 4, 0, 0]} />
                   <Bar dataKey="customers" fill={colors.primaryLightActive} radius={[4, 4, 0, 0]} />
                 </BarChart>
@@ -476,7 +510,7 @@ function AdminDashboard() {
                   Product Management
                 </h3>
                 <p style={{ margin: 0, fontFamily: fontFamily.heading, fontWeight: 500, fontSize: "14px", color: colors.mutedForeground }}>
-                  {products.length} products listed
+                  {productCount} products listed
                 </p>
               </div>
             </div>
@@ -574,11 +608,10 @@ function AdminDashboard() {
 
           <table style={{ width: "100%", tableLayout: "fixed", borderCollapse: "collapse" }}>
             <colgroup>
-              <col style={{ width: "14%" }} />
-              <col style={{ width: "18%" }} />
-              <col style={{ width: "30%" }} />
-              <col style={{ width: "18%" }} />
-              <col style={{ width: "20%" }} />
+              <col style={{ width: "22%" }} />
+              <col style={{ width: "28%" }} />
+              <col style={{ width: "25%" }} />
+              <col style={{ width: "25%" }} />
             </colgroup>
             <thead>
               <tr>
@@ -589,9 +622,6 @@ function AdminDashboard() {
                   CUSTOMER
                 </th>
                 <th style={{ textAlign: "left", padding: "12px 24px", fontFamily: fontFamily.heading, fontWeight: 600, fontSize: "12px", letterSpacing: "0.3px", textTransform: "uppercase", color: colors.mutedForeground }}>
-                  PRODUCT
-                </th>
-                <th style={{ textAlign: "left", padding: "12px 24px", fontFamily: fontFamily.heading, fontWeight: 600, fontSize: "12px", letterSpacing: "0.3px", textTransform: "uppercase", color: colors.mutedForeground }}>
                   TOTAL
                 </th>
                 <th style={{ textAlign: "left", padding: "12px 24px", fontFamily: fontFamily.heading, fontWeight: 600, fontSize: "12px", letterSpacing: "0.3px", textTransform: "uppercase", color: colors.mutedForeground }}>
@@ -600,13 +630,54 @@ function AdminDashboard() {
               </tr>
             </thead>
             <tbody>
-              {recentOrders.map((order) => {
-                const productLabel =
-                  order.items.length > 1
-                    ? `${order.items[0].product_name} +${order.items.length - 1} lainnya`
-                    : order.items[0]?.product_name;
-
-                return (
+              {isLoading ? (
+                <tr>
+                  <td colSpan={4} style={{ padding: "40px 24px", textAlign: "center", color: colors.mutedForeground }}>
+                    Memuat order...
+                  </td>
+                </tr>
+              ) : loadError ? (
+                <tr>
+                  <td colSpan={4} style={{ padding: "40px 24px", textAlign: "center", color: colors.dangerForeground }}>
+                    {loadError}
+                  </td>
+                </tr>
+              ) : recentOrders.length === 0 ? (
+                <tr>
+                  <td colSpan={4} style={{ padding: "40px 24px" }}>
+                    <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                      <img src={emptyStateIllustration} alt="" style={{ width: "217px", height: "217px" }} />
+                      <h2
+                        style={{
+                          margin: 0,
+                          marginTop: "8px",
+                          fontFamily: fontFamily.heading,
+                          fontWeight: 700,
+                          fontSize: "25px",
+                          color: colors.primary,
+                        }}
+                      >
+                        No Orders Yet
+                      </h2>
+                      <p
+                        style={{
+                          margin: 0,
+                          marginTop: "8px",
+                          maxWidth: "614px",
+                          textAlign: "center",
+                          fontFamily: fontFamily.heading,
+                          fontWeight: 400,
+                          fontSize: "18px",
+                          color: colors.mutedForeground,
+                        }}
+                      >
+                        Orders will appear here once customers start placing them.
+                      </p>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                recentOrders.map((order) => (
                   <tr key={order.order_id}>
                     <td style={{ padding: "16px 24px", borderTop: `1.27px solid ${colors.border}`, fontFamily: "'Consolas', monospace", fontSize: "14px", color: colors.primary }}>
                       {order.order_id}
@@ -614,30 +685,17 @@ function AdminDashboard() {
                     <td style={{ padding: "16px 24px", borderTop: `1.27px solid ${colors.border}`, fontFamily: fontFamily.heading, fontWeight: 400, fontSize: "14px", color: colors.foreground }}>
                       {order.customer_name}
                     </td>
-                    <td
-                      style={{
-                        padding: "16px 24px",
-                        borderTop: `1.27px solid ${colors.border}`,
-                        fontFamily: fontFamily.heading,
-                        fontWeight: 400,
-                        fontSize: "14px",
-                        color: colors.iconDefault,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {productLabel}
-                    </td>
                     <td style={{ padding: "16px 24px", borderTop: `1.27px solid ${colors.border}`, fontFamily: fontFamily.heading, fontWeight: 600, fontSize: "14px", color: colors.foreground }}>
                       {formatPrice(order.total)}
                     </td>
                     <td style={{ padding: "16px 24px", borderTop: `1.27px solid ${colors.border}` }}>
-                      <Badge variant={STATUS_BADGE_VARIANT[order.status]}>{STATUS_LABEL[order.status]}</Badge>
+                      <Badge variant={STATUS_BADGE_VARIANT[order.fulfillment_status]}>
+                        {STATUS_LABEL[order.fulfillment_status]}
+                      </Badge>
                     </td>
                   </tr>
-                );
-              })}
+                ))
+              )}
             </tbody>
           </table>
         </Card>
